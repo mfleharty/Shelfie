@@ -1,0 +1,66 @@
+@page "/tools"
+@inject Session Session
+@inject ApiClient Api
+
+<PageTitle>Browse tools</PageTitle>
+
+<h1>Tools near you</h1>
+
+<ErrorBanner Message="@_error" />
+
+@if (!_ready)
+{
+    <p>Loading...</p>
+}
+else if (!Session.IsSignedIn)
+{
+    <p>Please <a href="">pick a user</a> first.</p>
+}
+else if (_tools.Count == 0)
+{
+    <p class="text-muted">No tools within 50 miles of your Residence.</p>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+        @foreach (var listing in _tools)
+        {
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">@listing.Tool.Name</h5>
+                        <h6 class="card-subtitle mb-2 text-muted">@CategoryName(listing.Tool.Category)</h6>
+                        <p class="card-text">@listing.Tool.Description</p>
+                        <p class="card-text small text-muted">@listing.OwnerName &middot; @listing.DistanceMiles mi away</p>
+                        <a class="btn btn-primary" href="tools/@listing.Tool.Id">See availability</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<ToolListing> _tools = [];
+    private bool _ready;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureInitializedAsync();
+        if (Session.IsSignedIn)
+        {
+            try { _tools = await Api.ListVisibleToolsAsync(); }
+            catch (Exception e) when (e is ApiException or HttpRequestException) { _error = e.Message; }
+        }
+        _ready = true;
+    }
+
+    internal static string CategoryName(Category c) => c switch
+    {
+        Category.PowerTools => "Power Tools",
+        Category.Garden => "Garden",
+        Category.Kitchen => "Kitchen",
+        _ => c.ToString(),
+    };
+}

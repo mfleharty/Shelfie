@@ -1,0 +1,89 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject Session Session
+@inject ApiClient Api
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4 justify-content-between">
+            <div>
+                @if (Session.User is { } me)
+                {
+                    <span>Signed in as <strong>@me.Name</strong></span>
+                    <button class="btn btn-link" @onclick="Session.SignOutAsync">Sign out</button>
+                }
+                else
+                {
+                    <span class="text-muted">Not signed in</span>
+                }
+            </div>
+
+            @if (_clock is { } clock)
+            {
+                <div class="demo-clock @(clock.IsSimulated ? "simulated" : "")">
+                    <span>@(clock.IsSimulated ? "Simulated date" : "Today"): <strong>@clock.Today.ToString("ddd MMM d, yyyy")</strong></span>
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => AdvanceAsync(1)">+1 day</button>
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => AdvanceAsync(7)">+7 days</button>
+                    @if (clock.IsSimulated)
+                    {
+                        <button class="btn btn-sm btn-outline-danger" @onclick="ResetAsync">Reset</button>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (_clock is { IsSimulated: true } simulated)
+        {
+            <div class="alert alert-warning rounded-0 mb-0 py-1 px-4">
+                Demo mode: the date is simulated (@(simulated.OffsetDays > 0 ? "+" : "")@simulated.OffsetDays days).
+            </div>
+        }
+
+        <article class="content px-4">
+            <CascadingValue Value="this">
+                @Body
+            </CascadingValue>
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private DemoClockStatus? _clock;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+        await Session.EnsureInitializedAsync();
+        _clock = await Api.GetClockAsync();
+    }
+
+    /// <summary>The simulated date today, or null if the clock is unavailable. Pages use it for "past" checks.</summary>
+    public DateOnly? Today => _clock?.Today;
+
+    /// <summary>Raised after the demo clock moves, so pages can reload anything date-dependent.</summary>
+    public event Action? ClockChanged;
+
+    private async Task AdvanceAsync(int days) => await ApplyAsync(() => Api.AdvanceClockAsync(days));
+
+    private async Task ResetAsync() => await ApplyAsync(() => Api.ResetClockAsync());
+
+    private async Task ApplyAsync(Func<Task<DemoClockStatus>> change)
+    {
+        _clock = await change();
+        ClockChanged?.Invoke();
+    }
+
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+}
