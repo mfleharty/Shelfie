@@ -1,0 +1,108 @@
+@page "/my/tools"
+@inject Session Session
+@inject ApiClient Api
+
+<PageTitle>My tools</PageTitle>
+
+<h1>My tools</h1>
+
+<ErrorBanner Message="@_error" />
+
+@if (!_ready)
+{
+    <p>Loading...</p>
+}
+else if (!Session.IsSignedIn)
+{
+    <p>Please <a href="">pick a user</a> first.</p>
+}
+else
+{
+    @if (_tools.Count == 0)
+    {
+        <p class="text-muted">You have not added any tools yet.</p>
+    }
+    else
+    {
+        <div class="row row-cols-1 row-cols-md-2 g-3 mb-4">
+            @foreach (var tool in _tools)
+            {
+                <div class="col">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">@tool.Name</h5>
+                            <h6 class="card-subtitle mb-2 text-muted">@Tools.CategoryName(tool.Category)</h6>
+                            <p class="card-text">@tool.Description</p>
+                            <a class="btn btn-primary" href="tools/@tool.Id">Manage availability</a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <h4>Add a tool</h4>
+    <EditForm Model="_form" OnValidSubmit="AddAsync" FormName="add-tool">
+        <div class="row g-2">
+            <div class="col-md-4">
+                <input class="form-control" placeholder="Name" @bind="_form.Name" />
+            </div>
+            <div class="col-md-4">
+                <input class="form-control" placeholder="Description" @bind="_form.Description" />
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" @bind="_form.Category">
+                    @foreach (var c in Enum.GetValues<Category>())
+                    {
+                        <option value="@c">@Tools.CategoryName(c)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary" type="submit" disabled="@(string.IsNullOrWhiteSpace(_form.Name))">Add</button>
+            </div>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private sealed class ToolForm
+    {
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public Category Category { get; set; } = Category.PowerTools;
+    }
+
+    private List<Tool> _tools = [];
+    private ToolForm _form = new();
+    private bool _ready;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureInitializedAsync();
+        if (Session.IsSignedIn) await LoadAsync();
+        _ready = true;
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _tools = await Api.ListMyToolsAsync(); }
+        catch (Exception e) when (e is ApiException or HttpRequestException) { _error = e.Message; }
+    }
+
+    private async Task AddAsync()
+    {
+        _error = null;
+        try
+        {
+            await Api.AddToolAsync(new AddToolRequest(_form.Name, _form.Description, _form.Category, null));
+            _form = new ToolForm();
+            await LoadAsync();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = e.Message;
+        }
+    }
+}

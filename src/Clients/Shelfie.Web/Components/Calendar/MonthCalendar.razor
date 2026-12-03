@@ -1,0 +1,52 @@
+@* A month grid. The parent decides how each day looks and whether it can be clicked. *@
+
+<div class="cal">
+    <div class="cal-header">
+        <button class="btn btn-sm btn-outline-secondary" @onclick="() => ShiftAsync(-1)">&lsaquo;</button>
+        <strong>@Month.ToString("MMMM yyyy")</strong>
+        <button class="btn btn-sm btn-outline-secondary" @onclick="() => ShiftAsync(1)">&rsaquo;</button>
+    </div>
+
+    <div class="cal-grid">
+        @foreach (var name in new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" })
+        {
+            <div class="cal-dow">@name</div>
+        }
+
+        @for (var i = 0; i < LeadingBlanks; i++)
+        {
+            <div class="cal-day blank"></div>
+        }
+
+        @for (var d = 1; d <= DaysInMonth; d++)
+        {
+            var date = new DateOnly(Month.Year, Month.Month, d);
+            var state = StateFor(date);
+            <button type="button"
+                    class="cal-day @state.Css"
+                    disabled="@(!state.Enabled)"
+                    title="@state.Title"
+                    @onclick="() => OnDayClick.InvokeAsync(date)">
+                @d
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Any date in the month to show.</summary>
+    [Parameter, EditorRequired] public DateOnly Month { get; set; }
+
+    [Parameter] public EventCallback<DateOnly> MonthChanged { get; set; }
+
+    [Parameter, EditorRequired] public Func<DateOnly, DayState> StateFor { get; set; } = _ => new DayState("", false, null);
+
+    [Parameter] public EventCallback<DateOnly> OnDayClick { get; set; }
+
+    private int LeadingBlanks => (int)new DateOnly(Month.Year, Month.Month, 1).DayOfWeek;
+
+    private int DaysInMonth => DateTime.DaysInMonth(Month.Year, Month.Month);
+
+    private Task ShiftAsync(int months)
+        => MonthChanged.InvokeAsync(new DateOnly(Month.Year, Month.Month, 1).AddMonths(months));
+}

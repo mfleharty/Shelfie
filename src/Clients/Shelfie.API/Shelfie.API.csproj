@@ -7,8 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Managers\Shelfie.Managers.csproj" />
-    <ProjectReference Include="..\Contracts\Shelfie.Contracts.csproj" />
+    <ProjectReference Include="..\..\Managers\Shelfie.Managers.csproj" />
+    <ProjectReference Include="..\..\Contracts\Shelfie.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

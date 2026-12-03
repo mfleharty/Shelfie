@@ -1,0 +1,303 @@
+@page "/tools/{ToolId:guid}"
+@implements IDisposable
+@inject Session Session
+@inject ApiClient Api
+
+<PageTitle>@(_tool?.Name ?? "Tool")</PageTitle>
+
+<ErrorBanner Message="@_error" />
+@if (!string.IsNullOrEmpty(_info))
+{
+    <div class="alert alert-success" role="alert">@_info</div>
+}
+
+@if (!_ready)
+{
+    <p>Loading...</p>
+}
+else if (!Session.IsSignedIn)
+{
+    <p>Please <a href="">pick a user</a> first.</p>
+}
+else if (_tool is null)
+{
+    <p class="text-muted">That Tool was not found, or it is outside your 50-mile Radius.</p>
+}
+else
+{
+    <h1>@_tool.Name</h1>
+    <p class="text-muted">
+        @Tools.CategoryName(_tool.Category)
+        @if (_isOwner) { <span> &middot; Your tool</span> }
+        else { <span> &middot; @_ownerName &middot; @_distance mi away</span> }
+    </p>
+    <p>@_tool.Description</p>
+
+    <div class="row">
+        <div class="col-lg-6">
+            <h4>@(_isOwner ? "Publish availability" : "Pick your days")</h4>
+            <p class="small text-muted">
+                @if (_isOwner)
+                {
+                    <text>Click a start day, then an end day, then publish. Windows cannot overlap.</text>
+                }
+                else
+                {
+                    <text>Click a start day, then an end day inside a green window.</text>
+                }
+            </p>
+
+            <MonthCalendar @bind-Month="_month" StateFor="StateFor" OnDayClick="OnDayClickAsync" />
+
+            <div class="small mt-2">
+                <span class="badge" style="background:#d1e7dd;color:#0f5132">Available</span>
+                <span class="badge" style="background:#f8d7da;color:#842029">Held</span>
+                <span class="badge" style="background:#fff;color:#664d03;border:2px solid #ffc107">Pending</span>
+                <span class="badge bg-primary">Selected</span>
+            </div>
+
+            <div class="mt-3">
+                @if (_selStart is { } start)
+                {
+                    <p>Selected: <strong>@Fmt(start)</strong>@if (_selEnd is { } end) { <text> to <strong>@Fmt(end)</strong></text> }</p>
+                    @if (_isOwner)
+                    {
+                        <button class="btn btn-primary" @onclick="PublishAsync" disabled="@_busy">Publish window</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-primary" @onclick="RequestAsync" disabled="@_busy">Request these days</button>
+                    }
+                    <button class="btn btn-link" @onclick="ClearSelection">Clear</button>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            @if (_isOwner)
+            {
+                <h4>Availability windows</h4>
+                @if (_windows.Count == 0)
+                {
+                    <p class="text-muted">None yet. Publish one so people can reserve this Tool.</p>
+                }
+                else
+                {
+                    <ul class="list-group mb-3">
+                        @foreach (var w in _windows)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                @Fmt(w.StartDate) &ndash; @Fmt(w.EndDate)
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveWindowAsync(w.Id)" disabled="@_busy">Remove</button>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                <h4>Requests</h4>
+                @if (_incoming.Count == 0)
+                {
+                    <p class="text-muted">No reservations yet.</p>
+                }
+                else
+                {
+                    <ul class="list-group">
+                        @foreach (var item in _incoming)
+                        {
+                            var r = item.Reservation;
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between">
+                                    <span>@item.BorrowerName: @Fmt(r.StartDate) &ndash; @Fmt(r.EndDate)</span>
+                                    <StatusBadge Status="r.Status" />
+                                </div>
+                                @if (r.Status == ReservationStatus.Pending)
+                                {
+                                    <div class="mt-2">
+                                        <button class="btn btn-sm btn-success" @onclick="() => AnswerAsync(r.Id, true)" disabled="@_busy">Accept</button>
+                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => AnswerAsync(r.Id, false)" disabled="@_busy">Decline</button>
+                                    </div>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+            else
+            {
+                <h4>Availability</h4>
+                @if (_windows.Count == 0)
+                {
+                    <p class="text-muted">The owner has not published any availability yet.</p>
+                }
+                else
+                {
+                    <ul class="list-group">
+                        @foreach (var w in _windows)
+                        {
+                            <li class="list-group-item">@Fmt(w.StartDate) &ndash; @Fmt(w.EndDate)</li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid ToolId { get; set; }
+
+    [CascadingParameter] public MainLayout? Layout { get; set; }
+
+    private Tool? _tool;
+    private bool _isOwner;
+    private string _ownerName = "";
+    private double _distance;
+    private List<AvailabilityWindow> _windows = [];
+    private List<Reservation> _reservations = [];
+    private List<IncomingReservation> _incoming = [];
+    private DateOnly _month;
+    private DateOnly? _selStart, _selEnd;
+    private bool _ready, _busy;
+    private string? _error, _info;
+
+    private DateOnly Today => Layout?.Today ?? DateOnly.FromDateTime(DateTime.Today);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _month = new DateOnly(Today.Year, Today.Month, 1);
+        if (Layout is not null) Layout.ClockChanged += OnClockChanged;
+        await Session.EnsureInitializedAsync();
+        if (Session.IsSignedIn) await LoadAsync();
+        _ready = true;
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            var mine = await Api.ListMyToolsAsync();
+            _tool = mine.FirstOrDefault(t => t.Id == ToolId);
+            _isOwner = _tool is not null;
+            if (_tool is null)
+            {
+                var listing = (await Api.ListVisibleToolsAsync()).FirstOrDefault(l => l.Tool.Id == ToolId);
+                _tool = listing?.Tool;
+                _ownerName = listing?.OwnerName ?? "";
+                _distance = listing?.DistanceMiles ?? 0;
+            }
+            if (_tool is null) return;
+
+            _windows = await Api.ListWindowsAsync(ToolId);
+            _reservations = await Api.ListToolReservationsAsync(ToolId);
+            _incoming = _isOwner
+                ? (await Api.ListIncomingReservationsAsync()).Where(i => i.Reservation.ToolId == ToolId).ToList()
+                : [];
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = e.Message;
+        }
+    }
+
+    private DayState StateFor(DateOnly date)
+    {
+        var css = new List<string>();
+        string? title = null;
+
+        var past = date < Today;
+        var held = _reservations.Any(r => r.Status == ReservationStatus.Accepted && Covers(r.StartDate, r.EndDate, date));
+        var pending = _reservations.Any(r => r.Status == ReservationStatus.Pending
+                                             && (_isOwner || r.BorrowerId == Session.UserId)
+                                             && Covers(r.StartDate, r.EndDate, date));
+        var inWindow = _windows.Any(w => Covers(w.StartDate, w.EndDate, date));
+
+        if (past) css.Add("past");
+        else if (held) { css.Add("held"); title = "Held by an accepted reservation"; }
+        else if (inWindow) { css.Add("avail"); title = "Available"; }
+        else css.Add("none");
+
+        if (pending && !past) { css.Add("pending"); title = (title is null ? "" : title + ". ") + "Pending request"; }
+
+        var lo = _selStart;
+        var hi = _selEnd ?? _selStart;
+        if (lo is not null && date >= lo && date <= hi) css.Add("sel");
+
+        var enabled = !past && (_isOwner || (inWindow && !held));
+        return new DayState(string.Join(' ', css), enabled, title);
+    }
+
+    private static bool Covers(DateOnly start, DateOnly end, DateOnly day) => start <= day && day <= end;
+
+    private Task OnDayClickAsync(DateOnly date)
+    {
+        _info = null;
+        if (_selStart is null || _selEnd is not null) { _selStart = date; _selEnd = null; }
+        else if (date < _selStart) _selStart = date;
+        else _selEnd = date;
+        return Task.CompletedTask;
+    }
+
+    private void ClearSelection() { _selStart = _selEnd = null; }
+
+    private async Task PublishAsync() => await RunAsync(async () =>
+    {
+        await Api.PublishWindowAsync(ToolId, _selStart!.Value, _selEnd ?? _selStart.Value);
+        _info = "Window published.";
+    });
+
+    private async Task RequestAsync() => await RunAsync(async () =>
+    {
+        await Api.RequestReservationAsync(ToolId, _selStart!.Value, _selEnd ?? _selStart.Value);
+        _info = "Request sent. The owner will accept or decline it.";
+    });
+
+    private async Task RemoveWindowAsync(Guid id) => await RunAsync(async () =>
+    {
+        await Api.RemoveWindowAsync(id);
+        _info = "Window removed.";
+    });
+
+    private async Task AnswerAsync(Guid id, bool accept) => await RunAsync(async () =>
+    {
+        if (accept) await Api.AcceptAsync(id); else await Api.DeclineAsync(id);
+        _info = accept ? "Reservation accepted." : "Reservation declined.";
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        _error = null;
+        _info = null;
+        try
+        {
+            await action();
+            ClearSelection();
+            await LoadAsync();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = e.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async void OnClockChanged()
+    {
+        await InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
+
+    private static string Fmt(DateOnly d) => d.ToString("ddd MMM d");
+
+    public void Dispose()
+    {
+        if (Layout is not null) Layout.ClockChanged -= OnClockChanged;
+    }
+}

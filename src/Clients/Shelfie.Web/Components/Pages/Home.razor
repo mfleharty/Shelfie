@@ -1,0 +1,100 @@
+﻿@page "/"
+@inject Session Session
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Shelfie</PageTitle>
+
+<h1>Shelfie</h1>
+<p class="lead">Borrow tools from neighbors within 50 miles, or lend out your own.</p>
+
+<ErrorBanner Message="@_error" />
+
+@if (!_ready)
+{
+    <p>Loading...</p>
+}
+else if (Session.User is { } me)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title">@me.Name</h5>
+            <p class="card-text mb-1">@me.Email</p>
+            <p class="card-text">Residence: @me.ResidenceAddress</p>
+
+            <div class="row g-2 align-items-center">
+                <div class="col-auto">
+                    <input class="form-control" placeholder="New address (include a postal code)" @bind="_newAddress" />
+                </div>
+                <div class="col-auto">
+                    <button class="btn btn-outline-primary" @onclick="ChangeResidenceAsync" disabled="@(string.IsNullOrWhiteSpace(_newAddress))">Change Residence</button>
+                </div>
+            </div>
+            <p class="form-text">Your Tools move with you. Existing accepted reservations stay valid.</p>
+        </div>
+    </div>
+
+    <a class="btn btn-primary" href="tools">Browse tools near me</a>
+}
+else
+{
+    <h4>Who are you?</h4>
+    <p class="text-muted">Demo login: pick a user. There is no password.</p>
+
+    <div class="row row-cols-1 row-cols-md-2 g-3">
+        @foreach (var user in _users)
+        {
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">@user.Name</h5>
+                        <p class="card-text text-muted">@user.ResidenceAddress</p>
+                        <button class="btn btn-primary" @onclick="() => SignInAsync(user)">Sign in as @user.Name</button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<User> _users = [];
+    private bool _ready;
+    private string? _error;
+    private string _newAddress = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureInitializedAsync();
+        try
+        {
+            if (!Session.IsSignedIn) _users = await Api.ListUsersAsync();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = "Could not reach the Shelfie API. Is it running? " + e.Message;
+        }
+        _ready = true;
+    }
+
+    private async Task SignInAsync(User user)
+    {
+        await Session.SignInAsync(user);
+        Nav.NavigateTo("tools");
+    }
+
+    private async Task ChangeResidenceAsync()
+    {
+        _error = null;
+        try
+        {
+            var updated = await Api.ChangeResidenceAsync(_newAddress);
+            await Session.RefreshAsync(updated);
+            _newAddress = "";
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+}

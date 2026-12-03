@@ -28,7 +28,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.Accessors", "src\Ac
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.Managers", "src\Managers\Shelfie.Managers.csproj", "{9F24B17F-95F7-4F1A-9AB4-CA91A66C0FA0}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.API", "src\Clients\Shelfie.API.csproj", "{F465E16D-EBEB-4382-82B3-E838020E02AB}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.API", "src\Clients\Shelfie.API\Shelfie.API.csproj", "{F465E16D-EBEB-4382-82B3-E838020E02AB}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.Managers.Tests", "tests\Shelfie.Managers.Tests\Shelfie.Managers.Tests.csproj", "{2FCF89FB-256D-4C7A-9F67-3E72BB780AEB}"
 EndProject
@@ -37,6 +37,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.Utilities.Tests", "tests\Shelfie.Utilities.Tests\Shelfie.Utilities.Tests.csproj", "{09A8DA89-295F-4757-9479-AEE82C284635}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.API.Tests", "tests\Shelfie.API.Tests\Shelfie.API.Tests.csproj", "{467C9F60-6FFC-4978-9DA3-7F7A564D73DD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.Web", "src\Clients\Shelfie.Web\Shelfie.Web.csproj", "{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -144,6 +146,18 @@ Global
 		{467C9F60-6FFC-4978-9DA3-7F7A564D73DD}.Release|x64.Build.0 = Release|Any CPU
 		{467C9F60-6FFC-4978-9DA3-7F7A564D73DD}.Release|x86.ActiveCfg = Release|Any CPU
 		{467C9F60-6FFC-4978-9DA3-7F7A564D73DD}.Release|x86.Build.0 = Release|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Debug|x64.Build.0 = Debug|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Debug|x86.Build.0 = Debug|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Release|x64.ActiveCfg = Release|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Release|x64.Build.0 = Release|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Release|x86.ActiveCfg = Release|Any CPU
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -157,6 +171,7 @@ Global
 		{61F9763D-71A3-4339-A77D-91BAF02EB6A4} = {54FABCB8-32AA-43D3-A6F0-90F10C310510}
 		{09A8DA89-295F-4757-9479-AEE82C284635} = {54FABCB8-32AA-43D3-A6F0-90F10C310510}
 		{467C9F60-6FFC-4978-9DA3-7F7A564D73DD} = {54FABCB8-32AA-43D3-A6F0-90F10C310510}
+		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2} = {02A521F9-FD87-406B-948C-ABD029E21F45}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {E3E54C15-1274-410A-9439-54A9B526C8FB}

@@ -1,0 +1,127 @@
+@page "/my/reservations"
+@inject Session Session
+@inject ApiClient Api
+
+<PageTitle>My reservations</PageTitle>
+
+<h1>My reservations</h1>
+
+<ErrorBanner Message="@_error" />
+
+@if (!_ready)
+{
+    <p>Loading...</p>
+}
+else if (!Session.IsSignedIn)
+{
+    <p>Please <a href="">pick a user</a> first.</p>
+}
+else
+{
+    <h4>Requests on my tools</h4>
+    @if (_incoming.Count == 0)
+    {
+        <p class="text-muted">Nobody has requested your tools yet.</p>
+    }
+    else
+    {
+        <ul class="list-group mb-4">
+            @foreach (var item in _incoming)
+            {
+                var r = item.Reservation;
+                <li class="list-group-item">
+                    <div class="d-flex justify-content-between">
+                        <span><strong>@item.ToolName</strong> &middot; @item.BorrowerName &middot; @Fmt(r.StartDate) &ndash; @Fmt(r.EndDate)</span>
+                        <StatusBadge Status="r.Status" />
+                    </div>
+                    @if (r.Status == ReservationStatus.Pending)
+                    {
+                        <div class="mt-2">
+                            <button class="btn btn-sm btn-success" @onclick="() => AnswerAsync(r.Id, true)" disabled="@_busy">Accept</button>
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="() => AnswerAsync(r.Id, false)" disabled="@_busy">Decline</button>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    <h4>Tools I am borrowing</h4>
+    @if (_mine.Count == 0)
+    {
+        <p class="text-muted">You have not requested any tools. <a href="tools">Browse tools</a>.</p>
+    }
+    else
+    {
+        <ul class="list-group">
+            @foreach (var r in _mine)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>
+                        @if (_toolNames.TryGetValue(r.ToolId, out var name)) { <a href="tools/@r.ToolId">@name</a> }
+                        else { <text>(a tool)</text> }
+                        &middot; @Fmt(r.StartDate) &ndash; @Fmt(r.EndDate)
+                    </span>
+                    <StatusBadge Status="r.Status" />
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [CascadingParameter] public MainLayout? Layout { get; set; }
+
+    private List<IncomingReservation> _incoming = [];
+    private List<Reservation> _mine = [];
+    private Dictionary<Guid, string> _toolNames = [];
+    private bool _ready, _busy;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureInitializedAsync();
+        if (Session.IsSignedIn) await LoadAsync();
+        _ready = true;
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            _incoming = await Api.ListIncomingReservationsAsync();
+            _mine = await Api.ListMyReservationsAsync();
+
+            // Names for the Tools I am borrowing: those in my Radius, plus my own.
+            var names = new Dictionary<Guid, string>();
+            foreach (var l in await Api.ListVisibleToolsAsync()) names[l.Tool.Id] = l.Tool.Name;
+            foreach (var t in await Api.ListMyToolsAsync()) names[t.Id] = t.Name;
+            _toolNames = names;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = e.Message;
+        }
+    }
+
+    private async Task AnswerAsync(Guid id, bool accept)
+    {
+        _busy = true;
+        try
+        {
+            if (accept) await Api.AcceptAsync(id); else await Api.DeclineAsync(id);
+            await LoadAsync();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = e.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string Fmt(DateOnly d) => d.ToString("ddd MMM d");
+}

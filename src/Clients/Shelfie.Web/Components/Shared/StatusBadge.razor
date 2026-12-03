@@ -1,0 +1,14 @@
+<span class="badge @Css">@Status</span>
+
+@code {
+    [Parameter, EditorRequired] public ReservationStatus Status { get; set; }
+
+    private string Css => Status switch
+    {
+        ReservationStatus.Pending => "bg-warning text-dark",
+        ReservationStatus.Accepted => "bg-success",
+        ReservationStatus.Declined => "bg-secondary",
+        ReservationStatus.Cancelled => "bg-dark",
+        _ => "bg-light text-dark",
+    };
+}
