@@ -58,3 +58,6 @@ if (app.Configuration.GetValue("Demo:Seed", app.Environment.IsDevelopment()))
     await DemoSeeder.SeedAsync(app.Services);
 
 app.Run();
+
+// Lets the API test project host the app with WebApplicationFactory.
+public partial class Program;
