@@ -53,4 +53,8 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Demo:En
 
 await app.Services.EnsureShelfieDatabaseAsync();
 
+// Demo data is on by default in Development; set Demo:Seed to true/false to override.
+if (app.Configuration.GetValue("Demo:Seed", app.Environment.IsDevelopment()))
+    await DemoSeeder.SeedAsync(app.Services);
+
 app.Run();
