@@ -1,0 +1,28 @@
+{
+  "name": "shelfie-factory",
+  "private": true,
+  "type": "module",
+  "description": "Node tooling for the software factory only. Shelfie itself is .NET: see readme.md.",
+  "scripts": {
+    "prepare": "husky",
+    "build": "dotnet build Shelfie.sln --nologo",
+    "test": "dotnet test Shelfie.sln --nologo",
+    "check": "npm run build && npm run test",
+    "typecheck:factory": "tsc -p .sandcastle/agent-workflows --noEmit"
+  },
+  "lint-staged": {
+    "*": "node scripts/check-file-tokens.js"
+  },
+  "devDependencies": {
+    "@ai-hero/sandcastle": "^0.14.0",
+    "@types/node": "^22",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
+    "tsx": "^4.23.13",
+    "typescript": "^5.9.3",
+    "zod": "^3.25.36"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
