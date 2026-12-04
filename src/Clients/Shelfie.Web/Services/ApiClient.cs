@@ -40,6 +40,8 @@ public sealed class ApiClient(HttpClient http, Session session)
     public Task<List<IncomingReservation>> ListIncomingReservationsAsync() => GetAsync<List<IncomingReservation>>("/api/reservations/incoming");
     public Task<Reservation> AcceptAsync(Guid id) => SendAsync<Reservation>(HttpMethod.Post, $"/api/reservations/{id}/accept", null);
     public Task<Reservation> DeclineAsync(Guid id) => SendAsync<Reservation>(HttpMethod.Post, $"/api/reservations/{id}/decline", null);
+    public Task<Reservation> CancelReservationAsync(Guid id, CancellationToken ct = default)
+        => SendAsync<Reservation>(HttpMethod.Post, $"/api/reservations/{id}/cancel", null, ct);
 
     // Demo clock (null when the API does not expose it)
     public async Task<DemoClockStatus?> GetClockAsync()
@@ -53,24 +55,24 @@ public sealed class ApiClient(HttpClient http, Session session)
 
     private Task<T> GetAsync<T>(string url) => SendAsync<T>(HttpMethod.Get, url, null);
 
-    private async Task<T> SendAsync<T>(HttpMethod method, string url, object? body)
+    private async Task<T> SendAsync<T>(HttpMethod method, string url, object? body, CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(method, url);
         if (session.UserId is { } id) request.Headers.Add(LoginHeader, id.ToString());
         if (body is not null) request.Content = JsonContent.Create(body, body.GetType());
 
-        using var response = await http.SendAsync(request);
-        if (!response.IsSuccessStatusCode) throw await ToExceptionAsync(response);
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode) throw await ToExceptionAsync(response, ct);
         if (response.StatusCode == HttpStatusCode.NoContent || typeof(T) == typeof(object)) return default!;
-        return (await response.Content.ReadFromJsonAsync<T>())!;
+        return (await response.Content.ReadFromJsonAsync<T>(ct))!;
     }
 
-    private static async Task<ApiException> ToExceptionAsync(HttpResponseMessage response)
+    private static async Task<ApiException> ToExceptionAsync(HttpResponseMessage response, CancellationToken ct)
     {
         var message = $"The server returned {(int)response.StatusCode}.";
         try
         {
-            var text = await response.Content.ReadAsStringAsync();
+            var text = await response.Content.ReadAsStringAsync(ct);
             using var doc = JsonDocument.Parse(text);
             if (doc.RootElement.TryGetProperty("detail", out var detail) && detail.GetString() is { Length: > 0 } d)
                 message = d;
