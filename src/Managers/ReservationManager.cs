@@ -39,17 +39,38 @@ public sealed class ReservationManager(
         // Pending Reservations hold no days, so re-check at acceptance time.
         await EnsureBookableAsync(reservation.ToolId, reservation.StartDate, reservation.EndDate, reservation.Id, ct);
 
-        var accepted = reservation with { Status = ReservationStatus.Accepted };
-        await reservations.SaveAsync(accepted, ct);
-        return accepted;
+        return await SaveWithStatusAsync(reservation, ReservationStatus.Accepted, ct);
     }
 
     public async Task<Reservation> DeclineAsync(Guid ownerId, Guid reservationId, CancellationToken ct = default)
     {
         var reservation = await RequirePendingForOwnerAsync(ownerId, reservationId, ct);
-        var declined = reservation with { Status = ReservationStatus.Declined };
-        await reservations.SaveAsync(declined, ct);
-        return declined;
+        return await SaveWithStatusAsync(reservation, ReservationStatus.Declined, ct);
+    }
+
+    public async Task<Reservation> CancelAsync(Guid userId, Guid reservationId, CancellationToken ct = default)
+    {
+        var (reservation, tool) = await GetWithToolAsync(reservationId, ct);
+        var isOwner = tool.OwnerId == userId;
+        var isBorrower = reservation.BorrowerId == userId;
+        if (!isOwner && !isBorrower)
+            throw new ForbiddenException("Only the Owner or the Borrower can cancel this Reservation.");
+
+        switch (reservation.Status)
+        {
+            case ReservationStatus.Pending:
+                if (!isBorrower)
+                    throw new ForbiddenException("Only the Borrower can cancel a Pending Reservation; the Owner can decline it.");
+                break;
+            case ReservationStatus.Accepted:
+                if (Today() > CancellationCutoff(reservation))
+                    throw new RuleViolationException("An Accepted Reservation can only be Cancelled up to the day before its first day.");
+                break;
+            default:
+                throw new RuleViolationException($"Only a Pending or Accepted Reservation can be Cancelled; this one is {reservation.Status}.");
+        }
+
+        return await SaveWithStatusAsync(reservation, ReservationStatus.Cancelled, ct);
     }
 
     public Task<IReadOnlyList<Reservation>> ListForBorrowerAsync(Guid borrowerId, CancellationToken ct = default)
@@ -76,13 +97,28 @@ public sealed class ReservationManager(
 
     private async Task<Reservation> RequirePendingForOwnerAsync(Guid ownerId, Guid reservationId, CancellationToken ct)
     {
-        var reservation = await reservations.GetAsync(reservationId, ct) ?? throw new NotFoundException("Reservation not found.");
-        var tool = await tools.GetAsync(reservation.ToolId, ct) ?? throw new NotFoundException("Tool not found.");
+        var (reservation, tool) = await GetWithToolAsync(reservationId, ct);
         if (tool.OwnerId != ownerId) throw new ForbiddenException("Only the Owner can respond to this Reservation.");
         if (reservation.Status != ReservationStatus.Pending)
             throw new RuleViolationException($"Only a Pending Reservation can be answered; this one is {reservation.Status}.");
         return reservation;
     }
+
+    private async Task<(Reservation Reservation, Tool Tool)> GetWithToolAsync(Guid reservationId, CancellationToken ct)
+    {
+        var reservation = await reservations.GetAsync(reservationId, ct) ?? throw new NotFoundException("Reservation not found.");
+        var tool = await tools.GetAsync(reservation.ToolId, ct) ?? throw new NotFoundException("Tool not found.");
+        return (reservation, tool);
+    }
+
+    private async Task<Reservation> SaveWithStatusAsync(Reservation reservation, ReservationStatus status, CancellationToken ct)
+    {
+        var updated = reservation with { Status = status };
+        await reservations.SaveAsync(updated, ct);
+        return updated;
+    }
+
+    private static DateOnly CancellationCutoff(Reservation reservation) => reservation.StartDate.AddDays(-1);
 
     private DateOnly Today() => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 }

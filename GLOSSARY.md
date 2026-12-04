@@ -64,5 +64,8 @@ A Reservation the Owner refused, or one that was automatically refused because a
 _Avoid_: Rejected, denied
 
 **Cancelled**:
-An Accepted Reservation ended by either the Owner or the Borrower, allowed up to one day before its first day. Cancelling frees the days.
+A Reservation ended before it ran its course: either an Accepted Reservation ended by its Owner or its Borrower up to the Cancellation Cutoff, or a Pending Reservation ended by its Borrower before the Owner responds, with no cutoff. Cancelling an Accepted Reservation frees its days.
 _Avoid_: Withdrawn, revoked
+
+**Cancellation Cutoff**:
+The last day an Accepted Reservation can be Cancelled, which is the day before its first day. Today's date comes from the injected `TimeProvider`, never the system clock.

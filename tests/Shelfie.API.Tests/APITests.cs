@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
 using Shelfie.Contracts.Models;
 using Shelfie.Contracts.Requests;
 
@@ -36,6 +37,13 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var window = await Client(owner).PostAsJsonAsync($"/api/tools/{tool!.Id}/windows", new PublishWindowRequest(today.AddDays(1), today.AddDays(20)));
         Assert.Equal(HttpStatusCode.Created, window.StatusCode);
         return (owner, tool, today);
+    }
+
+    private async Task<Reservation> RequestAsync(User borrower, Tool tool, DateOnly start, DateOnly end)
+    {
+        var response = await Client(borrower).PostAsJsonAsync($"/api/tools/{tool.Id}/reservations", new RequestReservationRequest(start, end));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<Reservation>())!;
     }
 
     [Fact]
@@ -174,6 +182,71 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, move.StatusCode);
 
         Assert.DoesNotContain((await Client(borrower).GetFromJsonAsync<List<ToolListing>>("/api/tools"))!, l => l.Tool.Id == tool.Id);
+    }
+
+    [Fact]
+    public async Task A_Borrower_cancels_their_Pending_Reservation()
+    {
+        var (_, tool, today) = await OwnerWithToolAsync("CancelPending");
+        var borrower = await RegisterAsync("CancelPendingBorrower", "Waverly NE 68462");
+        var reservation = await RequestAsync(borrower, tool, today.AddDays(3), today.AddDays(4));
+
+        var response = await Client(borrower).PostAsync($"/api/reservations/{reservation.Id}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(ReservationStatus.Cancelled, (await response.Content.ReadFromJsonAsync<Reservation>())!.Status);
+    }
+
+    [Fact]
+    public async Task Cancelling_an_Accepted_Reservation_after_the_Cancellation_Cutoff_is_a_rule_violation()
+    {
+        var (owner, tool, today) = await OwnerWithToolAsync("CancelLate");
+        var borrower = await RegisterAsync("CancelLateBorrower", "Waverly NE 68462");
+        var start = today.AddDays(2);
+        var reservation = await RequestAsync(borrower, tool, start, start.AddDays(1));
+        Assert.Equal(HttpStatusCode.OK, (await Client(owner).PostAsync($"/api/reservations/{reservation.Id}/accept", null)).StatusCode);
+
+        // The demo clock is shared by every test on this factory, so put it back however this test ends.
+        try
+        {
+            var setClock = await Client().PostAsJsonAsync("/api/demo/clock", new SetDemoClockRequest(start, null));
+            Assert.Equal(HttpStatusCode.OK, setClock.StatusCode);
+
+            var response = await Client(borrower).PostAsync($"/api/reservations/{reservation.Id}/cancel", null);
+
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+            var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+            Assert.Equal("An Accepted Reservation can only be Cancelled up to the day before its first day.", problem!.Detail);
+        }
+        finally
+        {
+            await Client().DeleteAsync("/api/demo/clock");
+        }
+    }
+
+    [Fact]
+    public async Task A_User_who_is_neither_Owner_nor_Borrower_cannot_cancel_a_Reservation()
+    {
+        var (_, tool, today) = await OwnerWithToolAsync("CancelStranger");
+        var borrower = await RegisterAsync("CancelStrangerBorrower", "Waverly NE 68462");
+        var stranger = await RegisterAsync("CancelStranger", "Waverly NE 68462");
+        var reservation = await RequestAsync(borrower, tool, today.AddDays(3), today.AddDays(4));
+
+        var response = await Client(stranger).PostAsync($"/api/reservations/{reservation.Id}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cancelling_a_Reservation_without_signing_in_is_unauthorized()
+    {
+        var (_, tool, today) = await OwnerWithToolAsync("CancelAnon");
+        var borrower = await RegisterAsync("CancelAnonBorrower", "Waverly NE 68462");
+        var reservation = await RequestAsync(borrower, tool, today.AddDays(3), today.AddDays(4));
+
+        var response = await Client().PostAsync($"/api/reservations/{reservation.Id}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
