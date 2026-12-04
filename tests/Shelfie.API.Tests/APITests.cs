@@ -39,6 +39,13 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         return (owner, tool, today);
     }
 
+    private async Task<Reservation> RequestAsync(User borrower, Tool tool, DateOnly start, DateOnly end)
+    {
+        var response = await Client(borrower).PostAsJsonAsync($"/api/tools/{tool.Id}/reservations", new RequestReservationRequest(start, end));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<Reservation>())!;
+    }
+
     [Fact]
     public async Task Health_check_reports_healthy()
     {
@@ -177,13 +184,6 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.DoesNotContain((await Client(borrower).GetFromJsonAsync<List<ToolListing>>("/api/tools"))!, l => l.Tool.Id == tool.Id);
     }
 
-    private async Task<Reservation> RequestAsync(User borrower, Tool tool, DateOnly start, DateOnly end)
-    {
-        var response = await Client(borrower).PostAsJsonAsync($"/api/tools/{tool.Id}/reservations", new RequestReservationRequest(start, end));
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<Reservation>())!;
-    }
-
     [Fact]
     public async Task A_Borrower_cancels_their_Pending_Reservation()
     {
@@ -209,7 +209,8 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // The demo clock is shared by every test on this factory, so put it back however this test ends.
         try
         {
-            await Client().PostAsJsonAsync("/api/demo/clock", new SetDemoClockRequest(start, null));
+            var setClock = await Client().PostAsJsonAsync("/api/demo/clock", new SetDemoClockRequest(start, null));
+            Assert.Equal(HttpStatusCode.OK, setClock.StatusCode);
 
             var response = await Client(borrower).PostAsync($"/api/reservations/{reservation.Id}/cancel", null);
 
