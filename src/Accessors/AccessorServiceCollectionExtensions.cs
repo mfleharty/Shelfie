@@ -37,7 +37,11 @@ public static class AccessorServiceCollectionExtensions
             case GeocoderProvider.Nominatim:
                 // One long-lived client, so the geocoder's one-request-per-second throttle covers the whole app.
                 services.AddSingleton<IGeocoder>(sp => new NominatimGeocoder(
-                    new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(15) }),
+                    // A short timeout, because a slow reply holds the throttle and so delays every other Residence save.
+                    new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(15) })
+                    {
+                        Timeout = TimeSpan.FromSeconds(10),
+                    },
                     geocoding.Nominatim,
                     sp.GetRequiredService<TimeProvider>()));
                 break;
