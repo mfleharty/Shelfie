@@ -42,6 +42,32 @@ public class UserManagerTests
     }
 
     [Fact]
+    public async Task A_Residence_is_geocoded_once_when_registered_and_once_when_changed()
+    {
+        var w = new World();
+        var user = await w.AddUserAsync("Olive");
+        Assert.Equal(1, w.Geocoder.Calls);
+        await w.Users.ChangeResidenceAsync(user.Id, "Waverly");
+        Assert.Equal(2, w.Geocoder.Calls);
+    }
+
+    [Fact]
+    public async Task Browsing_Tools_and_reserving_never_geocodes()
+    {
+        var w = new World();
+        var (owner, tool, _) = await w.OwnerWithToolAndWindowAsync();
+        var borrower = await w.AddUserAsync("Ben", "Waverly");
+        var callsAfterRegistering = w.Geocoder.Calls;
+
+        await w.Tools.ListVisibleAsync(borrower.Id);
+        await w.Tools.ListByOwnerAsync(owner.Id);
+        await w.Users.GetAsync(borrower.Id);
+        await w.Reservations.RequestAsync(borrower.Id, tool.Id, w.Day(2), w.Day(3));
+
+        Assert.Equal(callsAfterRegistering, w.Geocoder.Calls);
+    }
+
+    [Fact]
     public async Task ChangeResidence_for_an_unknown_User_is_not_found()
         => await Assert.ThrowsAsync<NotFoundException>(() => new World().Users.ChangeResidenceAsync(Guid.NewGuid(), "Lincoln"));
 }

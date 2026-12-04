@@ -9,17 +9,40 @@ namespace Shelfie.Accessors;
 
 public static class AccessorServiceCollectionExtensions
 {
-    /// <summary>Registers the SQLite-backed Accessors, the stub geocoder and a system <see cref="TimeProvider"/>.</summary>
-    public static IServiceCollection AddShelfieAccessors(this IServiceCollection services, string connectionString)
+    /// <summary>
+    /// Registers the SQLite-backed Accessors, the geocoder chosen by <paramref name="geocoding"/> (the stub when null)
+    /// and a system <see cref="TimeProvider"/>.
+    /// </summary>
+    public static IServiceCollection AddShelfieAccessors(
+        this IServiceCollection services, string connectionString, GeocodingOptions? geocoding = null)
     {
         services.AddDbContext<ShelfieDbContext>(o => o.UseSqlite(connectionString));
         services.AddScoped<IUserAccessor, UserAccessor>();
         services.AddScoped<IToolAccessor, ToolAccessor>();
         services.AddScoped<IAvailabilityWindowAccessor, AvailabilityWindowAccessor>();
         services.AddScoped<IReservationAccessor, ReservationAccessor>();
-        services.AddSingleton<IGeocoder, StubGeocoder>();
         services.TryAddSingleton(TimeProvider.System);
+        AddGeocoder(services, geocoding ?? new GeocodingOptions());
         return services;
+    }
+
+    private static void AddGeocoder(IServiceCollection services, GeocodingOptions geocoding)
+    {
+        switch (geocoding.Provider)
+        {
+            case GeocoderProvider.Stub:
+                services.AddSingleton<IGeocoder, StubGeocoder>();
+                break;
+            case GeocoderProvider.Nominatim:
+                // One long-lived client, so the geocoder's one-request-per-second throttle covers the whole app.
+                services.AddSingleton<IGeocoder>(sp => new NominatimGeocoder(
+                    new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(15) }),
+                    geocoding.Nominatim,
+                    sp.GetRequiredService<TimeProvider>()));
+                break;
+            default:
+                throw new InvalidOperationException($"Unknown geocoder provider '{geocoding.Provider}'.");
+        }
     }
 
     /// <summary>Creates the database if it does not exist. Demo-grade: no migrations.</summary>

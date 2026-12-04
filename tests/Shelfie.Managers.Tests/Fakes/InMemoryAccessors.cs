@@ -56,8 +56,14 @@ internal sealed class FakeGeocoder : IGeocoder
         ["Omaha"] = Omaha,
     };
 
+    /// <summary>How many times an address has been geocoded.</summary>
+    public int Calls { get; private set; }
+
     public Task<GeoLocation?> GeocodeAsync(string address, CancellationToken ct = default)
-        => Task.FromResult(Places.TryGetValue(address.Trim(), out var loc) ? loc : (GeoLocation?)null);
+    {
+        Calls++;
+        return Task.FromResult(Places.TryGetValue(address.Trim(), out var loc) ? loc : (GeoLocation?)null);
+    }
 }
 
 /// <summary>A clock tests can move. Uses UTC as local time so dates are predictable.</summary>

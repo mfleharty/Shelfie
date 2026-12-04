@@ -1,5 +1,6 @@
 using Microsoft.OpenApi;
 using Shelfie.Accessors;
+using Shelfie.Accessors.Geocoding;
 using Shelfie.API;
 using Shelfie.API.Endpoints;
 using Shelfie.Managers;
@@ -12,7 +13,8 @@ builder.Services.AddSingleton<TimeProvider>(demoClock);
 builder.Services.AddSingleton(demoClock);
 
 var connectionString = builder.Configuration.GetConnectionString("Shelfie") ?? "Data Source=shelfie.db";
-builder.Services.AddShelfieAccessors(connectionString);
+var geocoding = builder.Configuration.GetSection("Geocoding").Get<GeocodingOptions>() ?? new GeocodingOptions();
+builder.Services.AddShelfieAccessors(connectionString, geocoding);
 builder.Services.AddShelfieManagers();
 
 builder.Services.AddHttpContextAccessor();
