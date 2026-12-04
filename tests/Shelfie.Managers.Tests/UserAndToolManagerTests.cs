@@ -46,9 +46,9 @@ public class UserManagerTests
     {
         var w = new World();
         var user = await w.AddUserAsync("Olive");
-        Assert.Equal(1, w.Geocoder.Calls);
+        Assert.Equal(1, w.Geocoder.GeocodeCount);
         await w.Users.ChangeResidenceAsync(user.Id, "Waverly");
-        Assert.Equal(2, w.Geocoder.Calls);
+        Assert.Equal(2, w.Geocoder.GeocodeCount);
     }
 
     [Fact]
@@ -57,14 +57,14 @@ public class UserManagerTests
         var w = new World();
         var (owner, tool, _) = await w.OwnerWithToolAndWindowAsync();
         var borrower = await w.AddUserAsync("Ben", "Waverly");
-        var callsAfterRegistering = w.Geocoder.Calls;
+        var callsAfterRegistering = w.Geocoder.GeocodeCount;
 
         await w.Tools.ListVisibleAsync(borrower.Id);
         await w.Tools.ListByOwnerAsync(owner.Id);
         await w.Users.GetAsync(borrower.Id);
         await w.Reservations.RequestAsync(borrower.Id, tool.Id, w.Day(2), w.Day(3));
 
-        Assert.Equal(callsAfterRegistering, w.Geocoder.Calls);
+        Assert.Equal(callsAfterRegistering, w.Geocoder.GeocodeCount);
     }
 
     [Fact]

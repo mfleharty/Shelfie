@@ -18,21 +18,21 @@ public class NominatimGeocoderTests
         => new(new HttpClient(_server), options ?? new NominatimOptions(), _clock);
 
     [Fact]
-    public async Task An_address_Nominatim_finds_resolves_to_its_coordinates()
+    public async Task A_Residence_Nominatim_finds_resolves_to_its_coordinates()
     {
         _server.Reply = LincolnMatch;
         Assert.Equal(new GeoLocation(40.7894, -96.7086), await NewGeocoder().GeocodeAsync("12 O St, Lincoln NE"));
     }
 
     [Fact]
-    public async Task An_address_Nominatim_cannot_find_does_not_resolve()
+    public async Task A_Residence_Nominatim_cannot_find_does_not_resolve()
     {
         _server.Reply = "[]";
         Assert.Null(await NewGeocoder().GeocodeAsync("Atlantis"));
     }
 
     [Fact]
-    public async Task The_address_is_sent_as_the_search_query()
+    public async Task The_Residence_is_sent_as_the_search_query()
     {
         await NewGeocoder().GeocodeAsync("  12 O St, Lincoln NE  ");
         var uri = Assert.Single(_server.Requests).RequestUri!;
@@ -56,7 +56,7 @@ public class NominatimGeocoderTests
     }
 
     [Fact]
-    public async Task A_blank_address_does_not_resolve_and_sends_nothing()
+    public async Task A_blank_Residence_does_not_resolve_and_sends_nothing()
     {
         Assert.Null(await NewGeocoder().GeocodeAsync("  "));
         Assert.Empty(_server.Requests);

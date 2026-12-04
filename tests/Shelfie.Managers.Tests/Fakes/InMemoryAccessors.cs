@@ -56,12 +56,12 @@ internal sealed class FakeGeocoder : IGeocoder
         ["Omaha"] = Omaha,
     };
 
-    /// <summary>How many times an address has been geocoded.</summary>
-    public int Calls { get; private set; }
+    /// <summary>How many times a Residence has been geocoded.</summary>
+    public int GeocodeCount { get; private set; }
 
     public Task<GeoLocation?> GeocodeAsync(string address, CancellationToken ct = default)
     {
-        Calls++;
+        GeocodeCount++;
         return Task.FromResult(Places.TryGetValue(address.Trim(), out var loc) ? loc : (GeoLocation?)null);
     }
 }
