@@ -41,6 +41,12 @@ else
                             <button class="btn btn-sm btn-outline-secondary" @onclick="() => AnswerAsync(r.Id, false)" disabled="@_busy">Decline</button>
                         </div>
                     }
+                    else if (r.Status == ReservationStatus.Accepted)
+                    {
+                        <div class="mt-2">
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelAsync(r.Id)" disabled="@_busy">Cancel</button>
+                        </div>
+                    }
                 </li>
             }
         </ul>
@@ -62,7 +68,13 @@ else
                         else { <text>(a tool)</text> }
                         &middot; @Fmt(r.StartDate) &ndash; @Fmt(r.EndDate)
                     </span>
-                    <StatusBadge Status="r.Status" />
+                    <span>
+                        <StatusBadge Status="r.Status" />
+                        @if (r.Status is ReservationStatus.Pending or ReservationStatus.Accepted)
+                        {
+                            <button class="btn btn-sm btn-outline-danger ms-2" @onclick="() => CancelAsync(r.Id)" disabled="@_busy">Cancel</button>
+                        }
+                    </span>
                 </li>
             }
         </ul>
@@ -105,12 +117,17 @@ else
         }
     }
 
-    private async Task AnswerAsync(Guid id, bool accept)
+    private Task AnswerAsync(Guid id, bool accept) => RunAsync(() => accept ? Api.AcceptAsync(id) : Api.DeclineAsync(id));
+
+    private Task CancelAsync(Guid id) => RunAsync(() => Api.CancelReservationAsync(id));
+
+    private async Task RunAsync(Func<Task> action)
     {
         _busy = true;
+        _error = null;
         try
         {
-            if (accept) await Api.AcceptAsync(id); else await Api.DeclineAsync(id);
+            await action();
             await LoadAsync();
         }
         catch (Exception e) when (e is ApiException or HttpRequestException)

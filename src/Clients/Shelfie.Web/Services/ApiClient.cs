@@ -40,6 +40,7 @@ public sealed class ApiClient(HttpClient http, Session session)
     public Task<List<IncomingReservation>> ListIncomingReservationsAsync() => GetAsync<List<IncomingReservation>>("/api/reservations/incoming");
     public Task<Reservation> AcceptAsync(Guid id) => SendAsync<Reservation>(HttpMethod.Post, $"/api/reservations/{id}/accept", null);
     public Task<Reservation> DeclineAsync(Guid id) => SendAsync<Reservation>(HttpMethod.Post, $"/api/reservations/{id}/decline", null);
+    public Task<Reservation> CancelReservationAsync(Guid id) => SendAsync<Reservation>(HttpMethod.Post, $"/api/reservations/{id}/cancel", null);
 
     // Demo clock (null when the API does not expose it)
     public async Task<DemoClockStatus?> GetClockAsync()
