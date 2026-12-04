@@ -164,6 +164,20 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_Tool_can_be_deleted_by_its_Owner_only()
+    {
+        var (owner, tool, _) = await OwnerWithToolAsync("Delete");
+        var borrower = await RegisterAsync("DeleteBorrower", "Waverly NE 68462");
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(borrower).DeleteAsync($"/api/tools/{tool.Id}")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(owner).DeleteAsync($"/api/tools/{tool.Id}")).StatusCode);
+        Assert.DoesNotContain(tool, (await Client(owner).GetFromJsonAsync<List<Tool>>("/api/tools/mine"))!);
+        Assert.DoesNotContain((await Client(borrower).GetFromJsonAsync<List<ToolListing>>("/api/tools"))!, l => l.Tool.Id == tool.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client(owner).DeleteAsync($"/api/tools/{tool.Id}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Changing_Residence_works_and_moves_the_Tools_out_of_range()
     {
         var (owner, tool, _) = await OwnerWithToolAsync("Mover");

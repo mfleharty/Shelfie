@@ -19,7 +19,7 @@ internal sealed class World
         var reservations = new InMemoryReservationAccessor();
 
         Users = new UserManager(users, new FakeGeocoder());
-        Tools = new ToolManager(users, tools);
+        Tools = new ToolManager(users, tools, windows, reservations, Clock);
         Windows = new AvailabilityManager(tools, windows, reservations, Clock);
         Reservations = new ReservationManager(users, tools, windows, reservations, Clock);
     }

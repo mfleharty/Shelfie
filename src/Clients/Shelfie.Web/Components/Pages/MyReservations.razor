@@ -59,7 +59,7 @@ else
                 <li class="list-group-item d-flex justify-content-between">
                     <span>
                         @if (_toolNames.TryGetValue(r.ToolId, out var name)) { <a href="tools/@r.ToolId">@name</a> }
-                        else { <text>(a tool)</text> }
+                        else { <span class="text-muted">Removed tool</span> }
                         &middot; @Fmt(r.StartDate) &ndash; @Fmt(r.EndDate)
                     </span>
                     <StatusBadge Status="r.Status" />
