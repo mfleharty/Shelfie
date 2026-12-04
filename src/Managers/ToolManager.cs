@@ -5,7 +5,12 @@ using Shelfie.Contracts.Models;
 
 namespace Shelfie.Managers;
 
-public sealed class ToolManager(IUserAccessor users, IToolAccessor tools) : IToolManager
+public sealed class ToolManager(
+    IUserAccessor users,
+    IToolAccessor tools,
+    IAvailabilityWindowAccessor windows,
+    IReservationAccessor reservations,
+    TimeProvider clock) : IToolManager
 {
     public async Task<Tool> AddAsync(Guid ownerId, string name, string description, Category category, string? photoUrl, CancellationToken ct = default)
     {
@@ -40,4 +45,25 @@ public sealed class ToolManager(IUserAccessor users, IToolAccessor tools) : IToo
 
         return listings.OrderBy(l => l.DistanceMiles).ThenBy(l => l.Tool.Name).ToList();
     }
+
+    public async Task DeleteAsync(Guid ownerId, Guid toolId, CancellationToken ct = default)
+    {
+        var tool = await tools.GetAsync(toolId, ct) ?? throw new NotFoundException("Tool not found.");
+        if (tool.OwnerId != ownerId) throw new ForbiddenException("Only the Owner can delete this Tool.");
+
+        var toolReservations = await reservations.ListByToolAsync(tool.Id, ct);
+        var today = Today();
+        if (toolReservations.Any(r => r.Status == ReservationStatus.Accepted && r.EndDate >= today))
+            throw new RuleViolationException("This Tool has an Accepted Reservation that has not ended yet. Cancel it first.");
+
+        foreach (var pending in toolReservations.Where(r => r.Status == ReservationStatus.Pending))
+            await reservations.SaveAsync(pending with { Status = ReservationStatus.Declined }, ct);
+
+        foreach (var window in await windows.ListByToolAsync(tool.Id, ct))
+            await windows.DeleteAsync(window.Id, ct);
+
+        await tools.RemoveAsync(tool.Id, ct);
+    }
+
+    private DateOnly Today() => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 }

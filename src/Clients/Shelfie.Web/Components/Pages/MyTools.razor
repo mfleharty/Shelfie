@@ -33,7 +33,19 @@ else
                             <h5 class="card-title">@tool.Name</h5>
                             <h6 class="card-subtitle mb-2 text-muted">@Tools.CategoryName(tool.Category)</h6>
                             <p class="card-text">@tool.Description</p>
-                            <a class="btn btn-primary" href="tools/@tool.Id">Manage availability</a>
+                            @if (_confirming == tool.Id)
+                            {
+                                <div class="alert alert-warning mb-0">
+                                    <p class="mb-2">Delete <strong>@tool.Name</strong>? Its Availability Windows are deleted and any Pending Reservations are declined. This cannot be undone.</p>
+                                    <button class="btn btn-sm btn-danger" @onclick="() => DeleteAsync(tool.Id)" disabled="@_busy">Yes, delete</button>
+                                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => _confirming = null" disabled="@_busy">Keep it</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <a class="btn btn-primary" href="tools/@tool.Id">Manage availability</a>
+                                <button class="btn btn-outline-danger" @onclick="() => _confirming = tool.Id">Delete</button>
+                            }
                         </div>
                     </div>
                 </div>
@@ -75,7 +87,8 @@ else
 
     private List<Tool> _tools = [];
     private ToolForm _form = new();
-    private bool _ready;
+    private bool _ready, _busy;
+    private Guid? _confirming;
     private string? _error;
 
     protected override async Task OnInitializedAsync()
@@ -89,6 +102,26 @@ else
     {
         try { _tools = await Api.ListMyToolsAsync(); }
         catch (Exception e) when (e is ApiException or HttpRequestException) { _error = e.Message; }
+    }
+
+    private async Task DeleteAsync(Guid toolId)
+    {
+        _error = null;
+        _busy = true;
+        try
+        {
+            await Api.DeleteToolAsync(toolId);
+            await LoadAsync();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = e.Message;
+        }
+        finally
+        {
+            _confirming = null;
+            _busy = false;
+        }
     }
 
     private async Task AddAsync()

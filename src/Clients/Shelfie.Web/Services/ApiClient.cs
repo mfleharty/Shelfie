@@ -25,6 +25,7 @@ public sealed class ApiClient(HttpClient http, Session session)
     public Task<List<ToolListing>> ListVisibleToolsAsync() => GetAsync<List<ToolListing>>("/api/tools");
     public Task<List<Tool>> ListMyToolsAsync() => GetAsync<List<Tool>>("/api/tools/mine");
     public Task<Tool> AddToolAsync(AddToolRequest r) => SendAsync<Tool>(HttpMethod.Post, "/api/tools", r);
+    public Task DeleteToolAsync(Guid toolId) => SendAsync<object>(HttpMethod.Delete, $"/api/tools/{toolId}", null);
 
     // Availability Windows
     public Task<List<AvailabilityWindow>> ListWindowsAsync(Guid toolId) => GetAsync<List<AvailabilityWindow>>($"/api/tools/{toolId}/windows");

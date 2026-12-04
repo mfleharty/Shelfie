@@ -69,6 +69,35 @@ public class ToolAccessorTests : AccessorTestBase
         Assert.Equal(["Drill", "Trimmer"], (await Tools.ListByOwnerAsync(olive)).Select(t => t.Name).ToList());
         Assert.Equal(3, (await Tools.ListAsync()).Count);
     }
+
+    [Fact]
+    public async Task A_removed_Tool_is_no_longer_found_or_listed()
+    {
+        var olive = Guid.NewGuid();
+        var drill = new Tool(Guid.NewGuid(), olive, "Drill", "", Category.PowerTools, null);
+        var trimmer = new Tool(Guid.NewGuid(), olive, "Trimmer", "", Category.Garden, null);
+        await Tools.SaveAsync(drill);
+        await Tools.SaveAsync(trimmer);
+
+        await Tools.RemoveAsync(drill.Id);
+        await Tools.RemoveAsync(drill.Id);
+
+        Assert.Null(await Tools.GetAsync(drill.Id));
+        Assert.Equal([trimmer], await Tools.ListByOwnerAsync(olive));
+        Assert.Equal([trimmer], await Tools.ListAsync());
+    }
+
+    [Fact]
+    public async Task Saving_a_removed_Tool_does_not_bring_it_back()
+    {
+        var drill = new Tool(Guid.NewGuid(), Guid.NewGuid(), "Drill", "", Category.PowerTools, null);
+        await Tools.SaveAsync(drill);
+        await Tools.RemoveAsync(drill.Id);
+
+        await Tools.SaveAsync(drill with { Name = "Hammer drill" });
+
+        Assert.Null(await Tools.GetAsync(drill.Id));
+    }
 }
 
 public class AvailabilityWindowAccessorTests : AccessorTestBase
