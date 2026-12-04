@@ -6,6 +6,7 @@ namespace Shelfie.Managers.Tests.Fakes;
 internal sealed class World
 {
     public TestClock Clock { get; } = new(new DateOnly(2026, 12, 1));
+    public FakeGeocoder Geocoder { get; } = new();
     public UserManager Users { get; }
     public ToolManager Tools { get; }
     public AvailabilityManager Windows { get; }
@@ -18,7 +19,7 @@ internal sealed class World
         var windows = new InMemoryWindowAccessor();
         var reservations = new InMemoryReservationAccessor();
 
-        Users = new UserManager(users, new FakeGeocoder());
+        Users = new UserManager(users, Geocoder);
         Tools = new ToolManager(users, tools);
         Windows = new AvailabilityManager(tools, windows, reservations, Clock);
         Reservations = new ReservationManager(users, tools, windows, reservations, Clock);

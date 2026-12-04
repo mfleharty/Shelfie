@@ -12,7 +12,7 @@ builder.Services.AddSingleton<TimeProvider>(demoClock);
 builder.Services.AddSingleton(demoClock);
 
 var connectionString = builder.Configuration.GetConnectionString("Shelfie") ?? "Data Source=shelfie.db";
-builder.Services.AddShelfieAccessors(connectionString);
+builder.Services.AddShelfieAccessors(connectionString, builder.Configuration);
 builder.Services.AddShelfieManagers();
 
 builder.Services.AddHttpContextAccessor();
