@@ -34,3 +34,6 @@ Run the tests with `dotnet test Shelfie.sln`.
 The core is built: Users with a fake login, Residences and the Radius, Tools with a Category, Availability Windows, and Reservations (request, accept, decline) with a per-Tool calendar.
 
 Planned features are tracked as GitHub issues labelled `backlog`: cancelling a Reservation, auto-declining competing requests, Messages, the Inbox, a Note on a request, Category filtering and search, and a Nominatim geocoder.
+
+## Software factory
+Agents can build and review issues from GitHub labels. See [docs/agents/software-factory.md](docs/agents/software-factory.md). The rules they follow are in [CODING_STANDARDS.md](CODING_STANDARDS.md) and [CLAUDE.md](CLAUDE.md). The factory's tooling needs Node 22 or later: run `npm install` once, which also installs the pre-commit hook.
