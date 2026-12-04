@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Shelfie.Contracts.Accessors;
 using Shelfie.Contracts.Models;
 using Shelfie.Contracts.Requests;
 
@@ -45,6 +47,10 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());
     }
+
+    [Fact]
+    public void The_shipped_settings_resolve_Residences_with_the_stub_geocoder()
+        => Assert.Equal("StubGeocoder", factory.Services.GetRequiredService<IGeocoder>().GetType().Name);
 
     [Fact]
     public async Task Swagger_document_is_served()

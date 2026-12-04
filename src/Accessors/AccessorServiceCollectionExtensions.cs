@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shelfie.Accessors.Data;
@@ -10,11 +11,11 @@ namespace Shelfie.Accessors;
 public static class AccessorServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the SQLite-backed Accessors, the geocoder chosen by <paramref name="geocoding"/> (the stub when null)
-    /// and a system <see cref="TimeProvider"/>.
+    /// Registers the SQLite-backed Accessors, the geocoder chosen by the <c>Geocoding</c> section of
+    /// <paramref name="configuration"/> (the stub when absent) and a system <see cref="TimeProvider"/>.
     /// </summary>
     public static IServiceCollection AddShelfieAccessors(
-        this IServiceCollection services, string connectionString, GeocodingOptions? geocoding = null)
+        this IServiceCollection services, string connectionString, IConfiguration? configuration = null)
     {
         services.AddDbContext<ShelfieDbContext>(o => o.UseSqlite(connectionString));
         services.AddScoped<IUserAccessor, UserAccessor>();
@@ -22,7 +23,7 @@ public static class AccessorServiceCollectionExtensions
         services.AddScoped<IAvailabilityWindowAccessor, AvailabilityWindowAccessor>();
         services.AddScoped<IReservationAccessor, ReservationAccessor>();
         services.TryAddSingleton(TimeProvider.System);
-        AddGeocoder(services, geocoding ?? new GeocodingOptions());
+        AddGeocoder(services, configuration?.GetSection("Geocoding").Get<GeocodingOptions>() ?? new GeocodingOptions());
         return services;
     }
 

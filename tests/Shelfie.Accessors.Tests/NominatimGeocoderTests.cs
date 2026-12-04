@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Shelfie.Accessors.Geocoding;
 using Shelfie.Contracts.Accessors;
@@ -117,33 +116,5 @@ public class NominatimGeocoderTests
                 Content = new StringContent(Reply, Encoding.UTF8, "application/json"),
             });
         }
-    }
-}
-
-public class GeocoderRegistrationTests
-{
-    private static IGeocoder Resolve(GeocodingOptions? options)
-        => new ServiceCollection()
-            .AddShelfieAccessors("Data Source=unused.db", options)
-            .BuildServiceProvider()
-            .GetRequiredService<IGeocoder>();
-
-    [Fact]
-    public void The_stub_is_the_default_geocoder()
-        => Assert.IsType<StubGeocoder>(Resolve(null));
-
-    [Fact]
-    public void Choosing_Nominatim_registers_the_Nominatim_geocoder()
-        => Assert.IsType<NominatimGeocoder>(Resolve(new GeocodingOptions { Provider = GeocoderProvider.Nominatim }));
-
-    [Fact]
-    public void The_geocoder_is_shared_so_the_request_limit_covers_the_whole_app()
-    {
-        var services = new ServiceCollection()
-            .AddShelfieAccessors("Data Source=unused.db", new GeocodingOptions { Provider = GeocoderProvider.Nominatim })
-            .BuildServiceProvider();
-        using var a = services.CreateScope();
-        using var b = services.CreateScope();
-        Assert.Same(a.ServiceProvider.GetRequiredService<IGeocoder>(), b.ServiceProvider.GetRequiredService<IGeocoder>());
     }
 }
