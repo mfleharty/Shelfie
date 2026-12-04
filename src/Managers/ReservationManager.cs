@@ -39,17 +39,13 @@ public sealed class ReservationManager(
         // Pending Reservations hold no days, so re-check at acceptance time.
         await EnsureBookableAsync(reservation.ToolId, reservation.StartDate, reservation.EndDate, reservation.Id, ct);
 
-        var accepted = reservation with { Status = ReservationStatus.Accepted };
-        await reservations.SaveAsync(accepted, ct);
-        return accepted;
+        return await SaveWithStatusAsync(reservation, ReservationStatus.Accepted, ct);
     }
 
     public async Task<Reservation> DeclineAsync(Guid ownerId, Guid reservationId, CancellationToken ct = default)
     {
         var reservation = await RequirePendingForOwnerAsync(ownerId, reservationId, ct);
-        var declined = reservation with { Status = ReservationStatus.Declined };
-        await reservations.SaveAsync(declined, ct);
-        return declined;
+        return await SaveWithStatusAsync(reservation, ReservationStatus.Declined, ct);
     }
 
     public async Task<Reservation> CancelAsync(Guid userId, Guid reservationId, CancellationToken ct = default)
@@ -74,9 +70,7 @@ public sealed class ReservationManager(
                 throw new RuleViolationException($"Only a Pending or Accepted Reservation can be Cancelled; this one is {reservation.Status}.");
         }
 
-        var cancelled = reservation with { Status = ReservationStatus.Cancelled };
-        await reservations.SaveAsync(cancelled, ct);
-        return cancelled;
+        return await SaveWithStatusAsync(reservation, ReservationStatus.Cancelled, ct);
     }
 
     public Task<IReadOnlyList<Reservation>> ListForBorrowerAsync(Guid borrowerId, CancellationToken ct = default)
@@ -115,6 +109,13 @@ public sealed class ReservationManager(
         var reservation = await reservations.GetAsync(reservationId, ct) ?? throw new NotFoundException("Reservation not found.");
         var tool = await tools.GetAsync(reservation.ToolId, ct) ?? throw new NotFoundException("Tool not found.");
         return (reservation, tool);
+    }
+
+    private async Task<Reservation> SaveWithStatusAsync(Reservation reservation, ReservationStatus status, CancellationToken ct)
+    {
+        var updated = reservation with { Status = status };
+        await reservations.SaveAsync(updated, ct);
+        return updated;
     }
 
     private static DateOnly CancellationCutoff(Reservation reservation) => reservation.StartDate.AddDays(-1);
