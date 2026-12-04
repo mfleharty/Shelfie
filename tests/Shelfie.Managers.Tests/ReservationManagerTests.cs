@@ -254,11 +254,20 @@ public class ReservationManagerTests
         return (w, owner, ben, tool, accepted);
     }
 
+    private static async Task<(World W, User Owner, User Ben, Reservation Pending)> PendingReservationAsync()
+    {
+        var w = new World();
+        var (owner, tool, _) = await w.OwnerWithToolAndWindowAsync();
+        var ben = await w.AddUserAsync("Ben", "Waverly");
+        var pending = await w.Reservations.RequestAsync(ben.Id, tool.Id, w.Day(3), w.Day(4));
+        return (w, owner, ben, pending);
+    }
+
     [Fact]
     public async Task An_Owner_can_cancel_an_Accepted_Reservation_before_the_Cancellation_Cutoff()
     {
         var (w, owner, _, _, r) = await AcceptedReservationAsync();
-        w.Clock.AdvanceDays(2); // two days before the Cancellation Cutoff
+        w.Clock.AdvanceTo(r.StartDate.AddDays(-3));
 
         var cancelled = await w.Reservations.CancelAsync(owner.Id, r.Id);
 
@@ -269,8 +278,8 @@ public class ReservationManagerTests
     [Fact]
     public async Task A_Borrower_can_cancel_an_Accepted_Reservation_on_the_Cancellation_Cutoff()
     {
-        var (w, _, ben, _, r) = await AcceptedReservationAsync(); // first day is day 5
-        w.Clock.AdvanceDays(4); // today is the day before its first day
+        var (w, _, ben, _, r) = await AcceptedReservationAsync();
+        w.Clock.AdvanceTo(r.StartDate.AddDays(-1));
 
         var cancelled = await w.Reservations.CancelAsync(ben.Id, r.Id);
 
@@ -280,8 +289,8 @@ public class ReservationManagerTests
     [Fact]
     public async Task Cancelling_an_Accepted_Reservation_after_the_Cancellation_Cutoff_is_refused()
     {
-        var (w, owner, ben, _, r) = await AcceptedReservationAsync(); // first day is day 5
-        w.Clock.AdvanceDays(5); // today is its first day
+        var (w, owner, ben, _, r) = await AcceptedReservationAsync();
+        w.Clock.AdvanceTo(r.StartDate);
 
         var ex = await Assert.ThrowsAsync<RuleViolationException>(() => w.Reservations.CancelAsync(ben.Id, r.Id));
         Assert.Contains("day before its first day", ex.Message);
@@ -306,11 +315,8 @@ public class ReservationManagerTests
     [Fact]
     public async Task A_Borrower_can_cancel_a_Pending_Reservation_on_its_first_day()
     {
-        var w = new World();
-        var (_, tool, _) = await w.OwnerWithToolAndWindowAsync();
-        var ben = await w.AddUserAsync("Ben", "Waverly");
-        var r = await w.Reservations.RequestAsync(ben.Id, tool.Id, w.Day(3), w.Day(4));
-        w.Clock.AdvanceDays(3); // today is its first day, past where an Accepted one's cutoff would be
+        var (w, _, ben, r) = await PendingReservationAsync();
+        w.Clock.AdvanceTo(r.StartDate);
 
         var cancelled = await w.Reservations.CancelAsync(ben.Id, r.Id);
 
@@ -320,10 +326,7 @@ public class ReservationManagerTests
     [Fact]
     public async Task An_Owner_cannot_cancel_a_Pending_Reservation()
     {
-        var w = new World();
-        var (owner, tool, _) = await w.OwnerWithToolAndWindowAsync();
-        var ben = await w.AddUserAsync("Ben", "Waverly");
-        var r = await w.Reservations.RequestAsync(ben.Id, tool.Id, w.Day(3), w.Day(4));
+        var (w, owner, ben, r) = await PendingReservationAsync();
 
         await Assert.ThrowsAsync<ForbiddenException>(() => w.Reservations.CancelAsync(owner.Id, r.Id));
         Assert.Equal(ReservationStatus.Pending, Assert.Single(await w.Reservations.ListForBorrowerAsync(ben.Id)).Status);
@@ -343,10 +346,7 @@ public class ReservationManagerTests
     [Fact]
     public async Task A_Declined_Reservation_cannot_be_Cancelled()
     {
-        var w = new World();
-        var (owner, tool, _) = await w.OwnerWithToolAndWindowAsync();
-        var ben = await w.AddUserAsync("Ben", "Waverly");
-        var r = await w.Reservations.RequestAsync(ben.Id, tool.Id, w.Day(3), w.Day(4));
+        var (w, owner, ben, r) = await PendingReservationAsync();
         await w.Reservations.DeclineAsync(owner.Id, r.Id);
 
         await Assert.ThrowsAsync<RuleViolationException>(() => w.Reservations.CancelAsync(ben.Id, r.Id));

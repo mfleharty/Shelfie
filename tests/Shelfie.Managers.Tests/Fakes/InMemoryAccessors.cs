@@ -67,5 +67,6 @@ internal sealed class TestClock(DateOnly today) : TimeProvider
     public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
     public override DateTimeOffset GetUtcNow() => _now;
     public void AdvanceDays(int days) => _now = _now.AddDays(days);
+    public void AdvanceTo(DateOnly day) => AdvanceDays(day.DayNumber - Today.DayNumber);
     public DateOnly Today => DateOnly.FromDateTime(_now.UtcDateTime);
 }
