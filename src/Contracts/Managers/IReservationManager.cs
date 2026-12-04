@@ -10,6 +10,9 @@ public interface IReservationManager
     Task<Reservation> AcceptAsync(Guid ownerId, Guid reservationId, CancellationToken ct = default);
     Task<Reservation> DeclineAsync(Guid ownerId, Guid reservationId, CancellationToken ct = default);
 
+    /// <summary>Cancels a Pending Reservation (Borrower only) or an Accepted one (Owner or Borrower, up to the Cancellation Cutoff).</summary>
+    Task<Reservation> CancelAsync(Guid userId, Guid reservationId, CancellationToken ct = default);
+
     Task<IReadOnlyList<Reservation>> ListForBorrowerAsync(Guid borrowerId, CancellationToken ct = default);
     Task<IReadOnlyList<Reservation>> ListForToolAsync(Guid toolId, CancellationToken ct = default);
 }

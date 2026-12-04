@@ -52,6 +52,33 @@ public sealed class ReservationManager(
         return declined;
     }
 
+    public async Task<Reservation> CancelAsync(Guid userId, Guid reservationId, CancellationToken ct = default)
+    {
+        var (reservation, tool) = await GetWithToolAsync(reservationId, ct);
+        var isOwner = tool.OwnerId == userId;
+        var isBorrower = reservation.BorrowerId == userId;
+        if (!isOwner && !isBorrower)
+            throw new ForbiddenException("Only the Owner or the Borrower can cancel this Reservation.");
+
+        switch (reservation.Status)
+        {
+            case ReservationStatus.Pending:
+                if (!isBorrower)
+                    throw new ForbiddenException("Only the Borrower can cancel a Pending Reservation; the Owner can decline it.");
+                break;
+            case ReservationStatus.Accepted:
+                if (Today() > CancellationCutoff(reservation))
+                    throw new RuleViolationException("An Accepted Reservation can only be Cancelled up to the day before its first day.");
+                break;
+            default:
+                throw new RuleViolationException($"Only a Pending or Accepted Reservation can be Cancelled; this one is {reservation.Status}.");
+        }
+
+        var cancelled = reservation with { Status = ReservationStatus.Cancelled };
+        await reservations.SaveAsync(cancelled, ct);
+        return cancelled;
+    }
+
     public Task<IReadOnlyList<Reservation>> ListForBorrowerAsync(Guid borrowerId, CancellationToken ct = default)
         => reservations.ListByBorrowerAsync(borrowerId, ct);
 
@@ -76,13 +103,21 @@ public sealed class ReservationManager(
 
     private async Task<Reservation> RequirePendingForOwnerAsync(Guid ownerId, Guid reservationId, CancellationToken ct)
     {
-        var reservation = await reservations.GetAsync(reservationId, ct) ?? throw new NotFoundException("Reservation not found.");
-        var tool = await tools.GetAsync(reservation.ToolId, ct) ?? throw new NotFoundException("Tool not found.");
+        var (reservation, tool) = await GetWithToolAsync(reservationId, ct);
         if (tool.OwnerId != ownerId) throw new ForbiddenException("Only the Owner can respond to this Reservation.");
         if (reservation.Status != ReservationStatus.Pending)
             throw new RuleViolationException($"Only a Pending Reservation can be answered; this one is {reservation.Status}.");
         return reservation;
     }
+
+    private async Task<(Reservation Reservation, Tool Tool)> GetWithToolAsync(Guid reservationId, CancellationToken ct)
+    {
+        var reservation = await reservations.GetAsync(reservationId, ct) ?? throw new NotFoundException("Reservation not found.");
+        var tool = await tools.GetAsync(reservation.ToolId, ct) ?? throw new NotFoundException("Tool not found.");
+        return (reservation, tool);
+    }
+
+    private static DateOnly CancellationCutoff(Reservation reservation) => reservation.StartDate.AddDays(-1);
 
     private DateOnly Today() => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 }
