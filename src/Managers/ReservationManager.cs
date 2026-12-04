@@ -54,8 +54,7 @@ public sealed class ReservationManager(
 
     public async Task<Reservation> CancelAsync(Guid userId, Guid reservationId, CancellationToken ct = default)
     {
-        var reservation = await reservations.GetAsync(reservationId, ct) ?? throw new NotFoundException("Reservation not found.");
-        var tool = await tools.GetAsync(reservation.ToolId, ct) ?? throw new NotFoundException("Tool not found.");
+        var (reservation, tool) = await GetWithToolAsync(reservationId, ct);
         var isOwner = tool.OwnerId == userId;
         var isBorrower = reservation.BorrowerId == userId;
         if (!isOwner && !isBorrower)
@@ -104,12 +103,18 @@ public sealed class ReservationManager(
 
     private async Task<Reservation> RequirePendingForOwnerAsync(Guid ownerId, Guid reservationId, CancellationToken ct)
     {
-        var reservation = await reservations.GetAsync(reservationId, ct) ?? throw new NotFoundException("Reservation not found.");
-        var tool = await tools.GetAsync(reservation.ToolId, ct) ?? throw new NotFoundException("Tool not found.");
+        var (reservation, tool) = await GetWithToolAsync(reservationId, ct);
         if (tool.OwnerId != ownerId) throw new ForbiddenException("Only the Owner can respond to this Reservation.");
         if (reservation.Status != ReservationStatus.Pending)
             throw new RuleViolationException($"Only a Pending Reservation can be answered; this one is {reservation.Status}.");
         return reservation;
+    }
+
+    private async Task<(Reservation Reservation, Tool Tool)> GetWithToolAsync(Guid reservationId, CancellationToken ct)
+    {
+        var reservation = await reservations.GetAsync(reservationId, ct) ?? throw new NotFoundException("Reservation not found.");
+        var tool = await tools.GetAsync(reservation.ToolId, ct) ?? throw new NotFoundException("Tool not found.");
+        return (reservation, tool);
     }
 
     private static DateOnly CancellationCutoff(Reservation reservation) => reservation.StartDate.AddDays(-1);
