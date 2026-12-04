@@ -64,5 +64,5 @@ A Reservation the Owner refused, or one that was automatically refused because a
 _Avoid_: Rejected, denied
 
 **Cancelled**:
-An Accepted Reservation ended by either the Owner or the Borrower, allowed up to one day before its first day. Cancelling frees the days.
+An Accepted Reservation ended by either the Owner or the Borrower, allowed up to one day before its first day, or a Pending Reservation withdrawn by its Borrower at any time before the Owner responds. Cancelling frees the days.
 _Avoid_: Withdrawn, revoked
