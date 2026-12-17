@@ -100,6 +100,9 @@ public static class ApiEndpoints
 
         g.MapPost("/reservations/{id:guid}/decline", (Guid id, CurrentUser me, IReservationManager reservations, CancellationToken ct)
             => reservations.DeclineAsync(me.RequireId(), id, ct));
+
+        g.MapPost("/reservations/{id:guid}/cancel", (Guid id, CurrentUser me, IReservationManager reservations, CancellationToken ct)
+            => reservations.CancelAsync(me.RequireId(), id, ct));
     }
 
     /// <summary>Demo-only controls for the simulated date. Mapped only when demo mode is enabled.</summary>
