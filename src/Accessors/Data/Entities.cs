@@ -33,6 +33,9 @@ internal sealed class ToolEntity
     public Category Category { get; set; }
     public string? PhotoUrl { get; set; }
 
+    // Kept, not deleted, so past Reservations still point at a real row.
+    public bool IsRemoved { get; set; }
+
     public Tool ToModel() => new(Id, OwnerId, Name, Description, Category, PhotoUrl);
 
     public static ToolEntity FromModel(Tool t) => new()

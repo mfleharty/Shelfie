@@ -14,11 +14,14 @@ internal sealed class InMemoryUserAccessor : IUserAccessor
 internal sealed class InMemoryToolAccessor : IToolAccessor
 {
     private readonly Dictionary<Guid, Tool> _items = [];
-    public Task<Tool?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(_items.GetValueOrDefault(id));
-    public Task<IReadOnlyList<Tool>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Tool>>(_items.Values.ToList());
+    private readonly HashSet<Guid> _removed = [];
+    private IEnumerable<Tool> Current => _items.Values.Where(t => !_removed.Contains(t.Id));
+    public Task<Tool?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Current.FirstOrDefault(t => t.Id == id));
+    public Task<IReadOnlyList<Tool>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Tool>>(Current.ToList());
     public Task<IReadOnlyList<Tool>> ListByOwnerAsync(Guid ownerId, CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyList<Tool>>(_items.Values.Where(t => t.OwnerId == ownerId).ToList());
+        => Task.FromResult<IReadOnlyList<Tool>>(Current.Where(t => t.OwnerId == ownerId).ToList());
     public Task SaveAsync(Tool tool, CancellationToken ct = default) { _items[tool.Id] = tool; return Task.CompletedTask; }
+    public Task RemoveAsync(Guid id, CancellationToken ct = default) { if (_items.ContainsKey(id)) _removed.Add(id); return Task.CompletedTask; }
 }
 
 internal sealed class InMemoryWindowAccessor : IAvailabilityWindowAccessor
