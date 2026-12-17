@@ -52,6 +52,35 @@ public sealed class ReservationManager(
         return declined;
     }
 
+    public async Task<Reservation> CancelAsync(Guid userId, Guid reservationId, CancellationToken ct = default)
+    {
+        var reservation = await reservations.GetAsync(reservationId, ct) ?? throw new NotFoundException("Reservation not found.");
+        var tool = await tools.GetAsync(reservation.ToolId, ct) ?? throw new NotFoundException("Tool not found.");
+        var isOwner = tool.OwnerId == userId;
+        var isBorrower = reservation.BorrowerId == userId;
+        if (!isOwner && !isBorrower)
+            throw new ForbiddenException("Only the Owner or the Borrower can cancel this Reservation.");
+
+        switch (reservation.Status)
+        {
+            case ReservationStatus.Pending when !isBorrower:
+                throw new RuleViolationException("An Owner cannot cancel a Pending Reservation; decline it instead.");
+            case ReservationStatus.Pending:
+                break;
+            case ReservationStatus.Accepted when Today() >= reservation.StartDate:
+                throw new RuleViolationException(
+                    $"An Accepted Reservation can only be cancelled up to one day before its first day, {reservation.StartDate:ddd MMM d}.");
+            case ReservationStatus.Accepted:
+                break;
+            default:
+                throw new RuleViolationException($"Only a Pending or Accepted Reservation can be cancelled; this one is {reservation.Status}.");
+        }
+
+        var cancelled = reservation with { Status = ReservationStatus.Cancelled };
+        await reservations.SaveAsync(cancelled, ct);
+        return cancelled;
+    }
+
     public Task<IReadOnlyList<Reservation>> ListForBorrowerAsync(Guid borrowerId, CancellationToken ct = default)
         => reservations.ListByBorrowerAsync(borrowerId, ct);
 

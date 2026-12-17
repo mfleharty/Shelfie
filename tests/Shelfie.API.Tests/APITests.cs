@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Shelfie.Contracts.Accessors;
 using Shelfie.Contracts.Models;
 using Shelfie.Contracts.Requests;
 
@@ -45,6 +47,10 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());
     }
+
+    [Fact]
+    public void The_shipped_settings_resolve_Residences_with_the_stub_geocoder()
+        => Assert.Equal("StubGeocoder", factory.Services.GetRequiredService<IGeocoder>().GetType().Name);
 
     [Fact]
     public async Task Swagger_document_is_served()
@@ -128,6 +134,33 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             new RequestReservationRequest(today.AddDays(3), today.AddDays(4)))).Content.ReadFromJsonAsync<Reservation>();
 
         var response = await Client(borrower).PostAsync($"/api/reservations/{reservation!.Id}/accept", null);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_Borrower_can_cancel_an_Accepted_Reservation()
+    {
+        var (owner, tool, today) = await OwnerWithToolAsync("Cancel");
+        var borrower = await RegisterAsync("CancelBorrower", "Waverly NE 68462");
+        var reservation = await (await Client(borrower).PostAsJsonAsync($"/api/tools/{tool.Id}/reservations",
+            new RequestReservationRequest(today.AddDays(3), today.AddDays(4)))).Content.ReadFromJsonAsync<Reservation>();
+        await Client(owner).PostAsync($"/api/reservations/{reservation!.Id}/accept", null);
+
+        var cancel = await Client(borrower).PostAsync($"/api/reservations/{reservation.Id}/cancel", null);
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+        Assert.Equal(ReservationStatus.Cancelled, (await cancel.Content.ReadFromJsonAsync<Reservation>())!.Status);
+    }
+
+    [Fact]
+    public async Task Cancelling_someone_elses_Reservation_is_forbidden()
+    {
+        var (_, tool, today) = await OwnerWithToolAsync("CancelForbid");
+        var borrower = await RegisterAsync("CancelForbidBorrower", "Waverly NE 68462");
+        var stranger = await RegisterAsync("CancelForbidStranger", "Lincoln NE 68502");
+        var reservation = await (await Client(borrower).PostAsJsonAsync($"/api/tools/{tool.Id}/reservations",
+            new RequestReservationRequest(today.AddDays(3), today.AddDays(4)))).Content.ReadFromJsonAsync<Reservation>();
+
+        var response = await Client(stranger).PostAsync($"/api/reservations/{reservation!.Id}/cancel", null);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
