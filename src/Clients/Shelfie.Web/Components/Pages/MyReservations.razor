@@ -62,19 +62,21 @@ else
         <ul class="list-group">
             @foreach (var r in _mine)
             {
-                <li class="list-group-item d-flex justify-content-between">
-                    <span>
-                        @if (_toolNames.TryGetValue(r.ToolId, out var name)) { <a href="tools/@r.ToolId">@name</a> }
-                        else { <text>(a tool)</text> }
-                        &middot; @Fmt(r.StartDate) &ndash; @Fmt(r.EndDate)
-                    </span>
-                    <span>
+                <li class="list-group-item">
+                    <div class="d-flex justify-content-between">
+                        <span>
+                            @if (_toolNames.TryGetValue(r.ToolId, out var name)) { <a href="tools/@r.ToolId">@name</a> }
+                            else { <span class="text-muted">Removed tool</span> }
+                            &middot; @Fmt(r.StartDate) &ndash; @Fmt(r.EndDate)
+                        </span>
                         <StatusBadge Status="r.Status" />
-                        @if (r.Status is ReservationStatus.Pending or ReservationStatus.Accepted)
-                        {
-                            <button class="btn btn-sm btn-outline-danger ms-2" @onclick="() => CancelAsync(r.Id)" disabled="@_busy">Cancel</button>
-                        }
-                    </span>
+                    </div>
+                    @if (r.Status is ReservationStatus.Pending or ReservationStatus.Accepted)
+                    {
+                        <div class="mt-2">
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelAsync(r.Id)" disabled="@_busy">Cancel</button>
+                        </div>
+                    }
                 </li>
             }
         </ul>

@@ -47,6 +47,12 @@ public static class ApiEndpoints
             var tool = await tools.AddAsync(me.RequireId(), r.Name, r.Description, r.Category, r.PhotoUrl, ct);
             return Results.Created($"/api/tools/{tool.Id}", tool);
         });
+
+        g.MapDelete("/{toolId:guid}", async (Guid toolId, CurrentUser me, IToolManager tools, CancellationToken ct) =>
+        {
+            await tools.DeleteAsync(me.RequireId(), toolId, ct);
+            return Results.NoContent();
+        });
     }
 
     private static void MapWindows(RouteGroupBuilder g)
@@ -100,6 +106,9 @@ public static class ApiEndpoints
 
         g.MapPost("/reservations/{id:guid}/decline", (Guid id, CurrentUser me, IReservationManager reservations, CancellationToken ct)
             => reservations.DeclineAsync(me.RequireId(), id, ct));
+
+        g.MapPost("/reservations/{id:guid}/cancel", (Guid id, CurrentUser me, IReservationManager reservations, CancellationToken ct)
+            => reservations.CancelAsync(me.RequireId(), id, ct));
     }
 
     /// <summary>Demo-only controls for the simulated date. Mapped only when demo mode is enabled.</summary>
