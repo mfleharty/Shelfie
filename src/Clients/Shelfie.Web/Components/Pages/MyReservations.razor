@@ -119,14 +119,14 @@ else
         }
     }
 
-    private Task AnswerAsync(Guid id, bool accept)
-        => RunAsync(() => accept ? Api.AcceptAsync(id) : Api.DeclineAsync(id));
+    private Task AnswerAsync(Guid id, bool accept) => RunAsync(() => accept ? Api.AcceptAsync(id) : Api.DeclineAsync(id));
 
-    private Task CancelAsync(Guid id) => RunAsync(() => Api.CancelAsync(id));
+    private Task CancelAsync(Guid id) => RunAsync(() => Api.CancelReservationAsync(id));
 
     private async Task RunAsync(Func<Task> action)
     {
         _busy = true;
+        _error = null;
         try
         {
             await action();
