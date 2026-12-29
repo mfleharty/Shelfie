@@ -30,7 +30,7 @@ public class ReservationAcceptanceTests
     }
 
     [Fact]
-    public async Task Sharing_a_single_day_is_enough_to_be_declined()
+    public async Task A_Pending_Reservation_sharing_one_day_with_the_Accepted_one_is_Declined()
     {
         var w = new World();
         var (owner, tool, _) = await w.OwnerWithToolAndWindowAsync();
