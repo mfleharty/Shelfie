@@ -2,8 +2,10 @@ using Shelfie.Contracts.Models;
 
 namespace Shelfie.Contracts.Accessors;
 
+/// <summary>Stores Tools' Photos and their file content.</summary>
 public interface IToolPhotoAccessor
 {
+    /// <summary>Returns a Photo's details, or null when the Photo does not exist.</summary>
     Task<ToolPhoto?> GetAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>Lists a Tool's Photos, oldest first.</summary>
@@ -21,5 +23,6 @@ public interface IToolPhotoAccessor
     /// <summary>Updates the given Photos' details, in one save. Their file content is left as it is.</summary>
     Task SaveManyAsync(IReadOnlyList<ToolPhoto> photos, CancellationToken ct = default);
 
+    /// <summary>Deletes a Photo and its file content. Does nothing when the Photo does not exist.</summary>
     Task DeleteAsync(Guid id, CancellationToken ct = default);
 }

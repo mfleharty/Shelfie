@@ -2,6 +2,7 @@ using Shelfie.Contracts.Models;
 
 namespace Shelfie.Contracts.Managers;
 
+/// <summary>The use cases for a Tool's Photos: adding, viewing, choosing the Thumbnail and deleting.</summary>
 public interface IToolPhotoManager
 {
     /// <summary>Lists a Tool's Photos, oldest first.</summary>
