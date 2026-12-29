@@ -8,7 +8,7 @@
 {
     @if (IsOwner)
     {
-        <p class="text-muted">No Photos yet. Add up to @MaxPhotos so Borrowers can see this Tool.</p>
+        <p class="text-muted">No Photos yet. Add up to @ToolPhoto.MaxPerTool so Borrowers can see this Tool.</p>
     }
 }
 else
@@ -43,16 +43,13 @@ else
     </div>
 }
 
-@if (IsOwner && _photos.Count < MaxPhotos)
+@if (IsOwner && _photos.Count < ToolPhoto.MaxPerTool)
 {
-    <label class="form-label small text-muted">Add a Photo (@_photos.Count of @MaxPhotos): JPEG, PNG, WebP or AVIF, up to 5 MB.</label>
+    <label class="form-label small text-muted">Add a Photo (@_photos.Count of @ToolPhoto.MaxPerTool): JPEG, PNG, WebP or AVIF, up to @ToolPhoto.MaxMegabytes MB.</label>
     <InputFile class="form-control mb-3" accept=".jpeg,.jpg,.jfif,.png,.webp,.avif" OnChange="UploadAsync" disabled="@_busy" />
 }
 
 @code {
-    // Hides the upload box once full. ToolPhotoManager enforces the limit itself.
-    private const int MaxPhotos = 5;
-
     // Larger than the Manager's limit, so an oversized file reaches the API and comes back with its message.
     private const long MaxReadBytes = 20 * 1024 * 1024;
 
@@ -111,7 +108,7 @@ else
         }
         catch (IOException)
         {
-            _error = "That file is too large. A Photo can be at most 5 MB.";
+            _error = $"That file is too large. A Photo can be at most {ToolPhoto.MaxMegabytes} MB.";
         }
         finally
         {

@@ -6,4 +6,14 @@ public sealed record ToolPhoto(
     Guid ToolId,
     string ContentType,
     bool IsThumbnail,
-    DateTimeOffset UploadedAt);
+    DateTimeOffset UploadedAt)
+{
+    /// <summary>The most Photos one Tool can have.</summary>
+    public const int MaxPerTool = 5;
+
+    /// <summary>The largest a Photo's file can be, in megabytes.</summary>
+    public const int MaxMegabytes = 5;
+
+    /// <summary>The largest a Photo's file can be, in bytes.</summary>
+    public const int MaxBytes = MaxMegabytes * 1024 * 1024;
+}

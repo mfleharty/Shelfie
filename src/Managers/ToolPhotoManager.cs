@@ -10,9 +10,6 @@ public sealed class ToolPhotoManager(
     IToolPhotoAccessor photos,
     TimeProvider clock) : IToolPhotoManager
 {
-    public const int MaxPhotosPerTool = 5;
-    public const int MaxBytes = 5 * 1024 * 1024;
-
     // Each change reads a Tool's Photos and then writes based on what it read. Two at once could both see four
     // Photos and add a sixth, or both see none and add two Thumbnails, so they take turns. One lock for the
     // whole app is enough: the API is one process over one SQLite file, and Photo changes are rare.
@@ -46,8 +43,8 @@ public sealed class ToolPhotoManager(
         return await OneChangeAtATimeAsync(async () =>
         {
             var existing = await photos.ListByToolAsync(tool.Id, ct);
-            if (existing.Count >= MaxPhotosPerTool)
-                throw new RuleViolationException($"A Tool can have at most {MaxPhotosPerTool} Photos. Delete one first.");
+            if (existing.Count >= ToolPhoto.MaxPerTool)
+                throw new RuleViolationException($"A Tool can have at most {ToolPhoto.MaxPerTool} Photos. Delete one first.");
 
             var photo = new ToolPhoto(Guid.NewGuid(), tool.Id, claimed, IsThumbnail: existing.Count == 0, clock.GetUtcNow());
             await photos.AddAsync(photo, bytes, ct);
@@ -110,13 +107,13 @@ public sealed class ToolPhotoManager(
     // Reads one byte past the limit so an oversized file is refused without reading all of it.
     private static async Task<byte[]> ReadUpToLimitAsync(Stream content, CancellationToken ct)
     {
-        var buffer = new byte[MaxBytes + 1];
+        var buffer = new byte[ToolPhoto.MaxBytes + 1];
         var total = 0;
         int read;
         while (total < buffer.Length && (read = await content.ReadAsync(buffer.AsMemory(total), ct)) > 0)
             total += read;
-        if (total > MaxBytes)
-            throw new RuleViolationException($"A Photo can be at most {MaxBytes / (1024 * 1024)} MB.");
+        if (total > ToolPhoto.MaxBytes)
+            throw new RuleViolationException($"A Photo can be at most {ToolPhoto.MaxMegabytes} MB.");
         return buffer[..total];
     }
 }

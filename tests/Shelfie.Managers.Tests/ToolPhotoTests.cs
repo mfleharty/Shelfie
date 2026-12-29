@@ -111,7 +111,7 @@ public class ToolPhotoTests
     public async Task A_Photo_can_be_5_MB_but_no_larger()
     {
         var (w, owner, tool) = await OwnerWithToolAsync();
-        var fiveMb = new byte[ToolPhotoManager.MaxBytes];
+        var fiveMb = new byte[ToolPhoto.MaxBytes];
         PhotoFiles.Png.CopyTo(fiveMb, 0);
 
         await UploadAsync(w, owner, tool, bytes: fiveMb);
