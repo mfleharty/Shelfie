@@ -76,6 +76,21 @@ public class ToolPhotoAccessorTests : AccessorTestBase
     }
 
     [Fact]
+    public async Task Deleting_a_Photo_can_make_another_the_Thumbnail_in_the_same_save()
+    {
+        var tool = Guid.NewGuid();
+        var first = NewPhoto(tool, Noon, isThumbnail: true);
+        var second = NewPhoto(tool, Noon.AddHours(1));
+        await Photos.AddAsync(first, [1]);
+        await Photos.AddAsync(second, [2]);
+
+        await Photos.DeleteAsync(first.Id, second with { IsThumbnail = true });
+
+        Assert.Equal([second with { IsThumbnail = true }], await Photos.ListByToolAsync(tool));
+        Assert.Equal([2], (await Photos.GetContentAsync(second.Id))!.Bytes);
+    }
+
+    [Fact]
     public async Task A_deleted_Photo_is_gone_and_deleting_twice_is_harmless()
     {
         var photo = NewPhoto(Guid.NewGuid(), Noon);

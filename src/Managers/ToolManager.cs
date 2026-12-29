@@ -65,7 +65,7 @@ public sealed class ToolManager(
             await windows.DeleteAsync(window.Id, ct);
 
         foreach (var photo in await photos.ListByToolAsync(tool.Id, ct))
-            await photos.DeleteAsync(photo.Id, ct);
+            await photos.DeleteAsync(photo.Id, ct: ct);
 
         await tools.RemoveAsync(tool.Id, ct);
     }

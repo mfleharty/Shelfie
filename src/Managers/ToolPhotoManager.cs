@@ -75,12 +75,13 @@ public sealed class ToolPhotoManager(
 
         await OneChangeAtATimeAsync(async () =>
         {
-            await photos.DeleteAsync(photo.Id, ct);
-
-            // Keep a Thumbnail while the Tool has any Photo, so browsing still shows one.
-            var remaining = await photos.ListByToolAsync(photo.ToolId, ct);
-            if (remaining.Count > 0 && !remaining.Any(p => p.IsThumbnail))
-                await photos.SaveManyAsync([remaining[0] with { IsThumbnail = true }], ct);
+            // Keep a Thumbnail while the Tool has any Photo, so browsing still shows one. Its replacement is
+            // saved with the delete, so a failure cannot leave the Tool with Photos and no Thumbnail.
+            var remaining = (await photos.ListByToolAsync(photo.ToolId, ct)).Where(p => p.Id != photo.Id).ToList();
+            var promoted = remaining.Count > 0 && !remaining.Any(p => p.IsThumbnail)
+                ? remaining[0] with { IsThumbnail = true }
+                : null;
+            await photos.DeleteAsync(photo.Id, promoted, ct);
         }, ct);
     }
 

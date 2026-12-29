@@ -23,6 +23,9 @@ public interface IToolPhotoAccessor
     /// <summary>Updates the given Photos' details, in one save. Their file content is left as it is.</summary>
     Task SaveManyAsync(IReadOnlyList<ToolPhoto> photos, CancellationToken ct = default);
 
-    /// <summary>Deletes a Photo and its file content. Does nothing when the Photo does not exist.</summary>
-    Task DeleteAsync(Guid id, CancellationToken ct = default);
+    /// <summary>
+    /// Deletes a Photo and its file content and, in the same save, updates the details of
+    /// <paramref name="newThumbnail"/> when one is given. Deleting a Photo that does not exist is not an error.
+    /// </summary>
+    Task DeleteAsync(Guid id, ToolPhoto? newThumbnail = null, CancellationToken ct = default);
 }

@@ -36,16 +36,24 @@ internal sealed class ToolPhotoAccessor(ShelfieDbContext db) : IToolPhotoAccesso
         // Updated in place rather than loaded and saved, so the content is neither read nor rewritten.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         foreach (var photo in photos)
-            await db.ToolPhotos.Where(x => x.Id == photo.Id).ExecuteUpdateAsync(set => set
-                .SetProperty(x => x.ToolId, photo.ToolId)
-                .SetProperty(x => x.ContentType, photo.ContentType)
-                .SetProperty(x => x.IsThumbnail, photo.IsThumbnail)
-                .SetProperty(x => x.UploadedAt, photo.UploadedAt), ct);
+            await UpdateAsync(photo, ct);
         await transaction.CommitAsync(ct);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
-        => await db.ToolPhotos.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+    public async Task DeleteAsync(Guid id, ToolPhoto? newThumbnail = null, CancellationToken ct = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.ToolPhotos.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+        if (newThumbnail is not null) await UpdateAsync(newThumbnail, ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    private Task<int> UpdateAsync(ToolPhoto photo, CancellationToken ct)
+        => db.ToolPhotos.Where(x => x.Id == photo.Id).ExecuteUpdateAsync(set => set
+            .SetProperty(x => x.ToolId, photo.ToolId)
+            .SetProperty(x => x.ContentType, photo.ContentType)
+            .SetProperty(x => x.IsThumbnail, photo.IsThumbnail)
+            .SetProperty(x => x.UploadedAt, photo.UploadedAt), ct);
 
     private static IQueryable<ToolPhoto> Details(IQueryable<ToolPhotoEntity> query)
         => query.AsNoTracking().Select(x => new ToolPhoto(x.Id, x.ToolId, x.ContentType, x.IsThumbnail, x.UploadedAt));

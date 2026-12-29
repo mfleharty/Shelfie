@@ -33,9 +33,9 @@ internal sealed class InMemoryToolPhotoAccessor : IToolPhotoAccessor
         return Task.CompletedTask;
     }
 
-    public Task DeleteAsync(Guid id, CancellationToken ct = default)
+    public Task DeleteAsync(Guid id, ToolPhoto? newThumbnail = null, CancellationToken ct = default)
     {
         _items.Remove(id);
-        return Task.CompletedTask;
+        return newThumbnail is null ? Task.CompletedTask : SaveManyAsync([newThumbnail], ct);
     }
 }
