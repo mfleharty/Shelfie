@@ -40,7 +40,12 @@ public sealed class ReservationManager(
         await EnsureBookableAsync(reservation.ToolId, reservation.StartDate, reservation.EndDate, reservation.Id, ct);
 
         var accepted = reservation with { Status = ReservationStatus.Accepted };
-        await reservations.SaveAsync(accepted, ct);
+        var declined = (await reservations.ListByToolAsync(reservation.ToolId, ct))
+            .Where(r => r.Status == ReservationStatus.Pending
+                        && r.Id != accepted.Id
+                        && DateRange.Overlaps(r.StartDate, r.EndDate, accepted.StartDate, accepted.EndDate))
+            .Select(r => r with { Status = ReservationStatus.Declined });
+        await reservations.SaveManyAsync([accepted, .. declined], ct);
         return accepted;
     }
 

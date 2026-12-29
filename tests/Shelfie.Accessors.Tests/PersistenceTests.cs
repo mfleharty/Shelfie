@@ -174,6 +174,27 @@ public class ReservationAccessorTests : AccessorTestBase
         Assert.Equal(2, (await Reservations.ListByBorrowerAsync(ben)).Count);
         Assert.Single(await Reservations.ListByBorrowerAsync(cara));
     }
+
+    [Fact]
+    public async Task Saving_many_Reservations_together_updates_existing_ones_and_adds_new_ones()
+    {
+        var tool = Guid.NewGuid();
+        var accepted = new Reservation(Guid.NewGuid(), tool, Guid.NewGuid(), new DateOnly(2026, 12, 3), new DateOnly(2026, 12, 6), ReservationStatus.Pending);
+        var competing = new Reservation(Guid.NewGuid(), tool, Guid.NewGuid(), new DateOnly(2026, 12, 5), new DateOnly(2026, 12, 8), ReservationStatus.Pending);
+        await Reservations.SaveAsync(accepted);
+        await Reservations.SaveAsync(competing);
+        var added = new Reservation(Guid.NewGuid(), tool, Guid.NewGuid(), new DateOnly(2026, 12, 12), new DateOnly(2026, 12, 14), ReservationStatus.Pending);
+
+        await Reservations.SaveManyAsync([
+            accepted with { Status = ReservationStatus.Accepted },
+            competing with { Status = ReservationStatus.Declined },
+            added]);
+
+        Assert.Equal(ReservationStatus.Accepted, (await Reservations.GetAsync(accepted.Id))!.Status);
+        Assert.Equal(ReservationStatus.Declined, (await Reservations.GetAsync(competing.Id))!.Status);
+        Assert.Equal(added, await Reservations.GetAsync(added.Id));
+        Assert.Equal(3, (await Reservations.ListByToolAsync(tool)).Count);
+    }
 }
 
 public class StubGeocoderTests : AccessorTestBase
