@@ -13,6 +13,11 @@ public sealed class ToolPhotoManager(
     public const int MaxPhotosPerTool = 5;
     public const int MaxBytes = 5 * 1024 * 1024;
 
+    // Each change reads a Tool's Photos and then writes based on what it read. Two at once could both see four
+    // Photos and add a sixth, or both see none and add two Thumbnails, so they take turns. One lock for the
+    // whole app is enough: the API is one process over one SQLite file, and Photo changes are rare.
+    private static readonly SemaphoreSlim ChangeGate = new(1, 1);
+
     public async Task<IReadOnlyList<ToolPhoto>> ListAsync(Guid toolId, CancellationToken ct = default)
     {
         _ = await tools.GetAsync(toolId, ct) ?? throw new NotFoundException("Tool not found.");
@@ -30,10 +35,6 @@ public sealed class ToolPhotoManager(
     {
         var tool = await RequireOwnedToolAsync(ownerId, toolId, "Only the Owner can add Photos to this Tool.", ct);
 
-        var existing = await photos.ListByToolAsync(tool.Id, ct);
-        if (existing.Count >= MaxPhotosPerTool)
-            throw new RuleViolationException($"A Tool can have at most {MaxPhotosPerTool} Photos. Delete one first.");
-
         var claimed = PhotoFormat.FromExtension(fileName)
             ?? throw new RuleViolationException($"A Photo must be a {PhotoFormat.AllowedExtensions} file.");
 
@@ -42,9 +43,16 @@ public sealed class ToolPhotoManager(
         if (PhotoFormat.Sniff(bytes) != claimed)
             throw new RuleViolationException($"That file is not the image type its name says. A Photo must be a {PhotoFormat.AllowedExtensions} file.");
 
-        var photo = new ToolPhoto(Guid.NewGuid(), tool.Id, claimed, IsThumbnail: existing.Count == 0, clock.GetUtcNow());
-        await photos.AddAsync(photo, bytes, ct);
-        return photo;
+        return await OneChangeAtATimeAsync(async () =>
+        {
+            var existing = await photos.ListByToolAsync(tool.Id, ct);
+            if (existing.Count >= MaxPhotosPerTool)
+                throw new RuleViolationException($"A Tool can have at most {MaxPhotosPerTool} Photos. Delete one first.");
+
+            var photo = new ToolPhoto(Guid.NewGuid(), tool.Id, claimed, IsThumbnail: existing.Count == 0, clock.GetUtcNow());
+            await photos.AddAsync(photo, bytes, ct);
+            return photo;
+        }, ct);
     }
 
     public async Task<ToolPhoto> MakeThumbnailAsync(Guid ownerId, Guid photoId, CancellationToken ct = default)
@@ -52,12 +60,15 @@ public sealed class ToolPhotoManager(
         var photo = await photos.GetAsync(photoId, ct) ?? throw new NotFoundException("Photo not found.");
         await RequireOwnedToolAsync(ownerId, photo.ToolId, "Only the Owner can choose this Tool's Thumbnail.", ct);
 
-        var changed = (await photos.ListByToolAsync(photo.ToolId, ct))
-            .Where(p => p.IsThumbnail != (p.Id == photoId))
-            .Select(p => p with { IsThumbnail = p.Id == photoId })
-            .ToList();
-        await photos.SaveManyAsync(changed, ct);
-        return photo with { IsThumbnail = true };
+        return await OneChangeAtATimeAsync(async () =>
+        {
+            var changed = (await photos.ListByToolAsync(photo.ToolId, ct))
+                .Where(p => p.IsThumbnail != (p.Id == photoId))
+                .Select(p => p with { IsThumbnail = p.Id == photoId })
+                .ToList();
+            await photos.SaveManyAsync(changed, ct);
+            return photo with { IsThumbnail = true };
+        }, ct);
     }
 
     public async Task DeleteAsync(Guid ownerId, Guid photoId, CancellationToken ct = default)
@@ -65,13 +76,26 @@ public sealed class ToolPhotoManager(
         var photo = await photos.GetAsync(photoId, ct) ?? throw new NotFoundException("Photo not found.");
         await RequireOwnedToolAsync(ownerId, photo.ToolId, "Only the Owner can delete this Tool's Photos.", ct);
 
-        await photos.DeleteAsync(photo.Id, ct);
+        await OneChangeAtATimeAsync(async () =>
+        {
+            await photos.DeleteAsync(photo.Id, ct);
 
-        // Keep a Thumbnail while the Tool has any Photo, so browsing still shows one.
-        var remaining = await photos.ListByToolAsync(photo.ToolId, ct);
-        if (remaining.Count > 0 && !remaining.Any(p => p.IsThumbnail))
-            await photos.SaveManyAsync([remaining[0] with { IsThumbnail = true }], ct);
+            // Keep a Thumbnail while the Tool has any Photo, so browsing still shows one.
+            var remaining = await photos.ListByToolAsync(photo.ToolId, ct);
+            if (remaining.Count > 0 && !remaining.Any(p => p.IsThumbnail))
+                await photos.SaveManyAsync([remaining[0] with { IsThumbnail = true }], ct);
+        }, ct);
     }
+
+    private static async Task<T> OneChangeAtATimeAsync<T>(Func<Task<T>> change, CancellationToken ct)
+    {
+        await ChangeGate.WaitAsync(ct);
+        try { return await change(); }
+        finally { ChangeGate.Release(); }
+    }
+
+    private static Task OneChangeAtATimeAsync(Func<Task> change, CancellationToken ct)
+        => OneChangeAtATimeAsync(async () => { await change(); return true; }, ct);
 
     private async Task<Tool> RequireOwnedToolAsync(Guid ownerId, Guid toolId, string forbidden, CancellationToken ct)
     {

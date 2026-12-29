@@ -63,6 +63,19 @@ public class PhotoApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Uploads_sent_at_once_still_stop_at_five_Photos_and_one_Thumbnail()
+    {
+        var (owner, tool) = await OwnerWithToolAsync("Olive7");
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => UploadAsync(owner, tool.Id)));
+
+        Assert.Equal(5, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
+        var photos = (await Client().GetFromJsonAsync<List<ToolPhoto>>($"/api/tools/{tool.Id}/photos"))!;
+        Assert.Equal(5, photos.Count);
+        Assert.Single(photos, p => p.IsThumbnail);
+    }
+
+    [Fact]
     public async Task An_unsupported_file_is_refused_as_a_rule_violation()
     {
         var (owner, tool) = await OwnerWithToolAsync("Olive3");
