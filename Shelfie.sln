@@ -40,6 +40,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.API.Tests", "tests\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.Web", "src\Clients\Shelfie.Web\Shelfie.Web.csproj", "{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shelfie.Web.Tests", "tests\Shelfie.Web.Tests\Shelfie.Web.Tests.csproj", "{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -158,6 +160,18 @@ Global
 		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Release|x64.Build.0 = Release|Any CPU
 		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Release|x86.ActiveCfg = Release|Any CPU
 		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2}.Release|x86.Build.0 = Release|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Debug|x64.Build.0 = Debug|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Debug|x86.Build.0 = Debug|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Release|x64.ActiveCfg = Release|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Release|x64.Build.0 = Release|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Release|x86.ActiveCfg = Release|Any CPU
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -172,6 +186,7 @@ Global
 		{09A8DA89-295F-4757-9479-AEE82C284635} = {54FABCB8-32AA-43D3-A6F0-90F10C310510}
 		{467C9F60-6FFC-4978-9DA3-7F7A564D73DD} = {54FABCB8-32AA-43D3-A6F0-90F10C310510}
 		{1F1C9D7F-B096-4498-ACE5-F177D7BE95B2} = {02A521F9-FD87-406B-948C-ABD029E21F45}
+		{2CC4F257-DD5E-41F8-9BEC-9DAF9E798FBA} = {54FABCB8-32AA-43D3-A6F0-90F10C310510}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {E3E54C15-1274-410A-9439-54A9B526C8FB}
