@@ -40,7 +40,10 @@ public sealed class ReservationManager(
         await EnsureBookableAsync(reservation.ToolId, reservation.StartDate, reservation.EndDate, reservation.Id, ct);
 
         var accepted = reservation with { Status = ReservationStatus.Accepted };
-        await reservations.SaveAsync(accepted, ct);
+        var declined = (await OverlappingAsync(accepted.ToolId, ReservationStatus.Pending, accepted.StartDate, accepted.EndDate, accepted.Id, ct))
+            .Select(r => r with { Status = ReservationStatus.Declined })
+            .ToList();
+        await reservations.SaveManyAsync([accepted, .. declined], ct);
         return accepted;
     }
 
@@ -95,13 +98,18 @@ public sealed class ReservationManager(
         if (!insideWindow)
             throw new RuleViolationException("The requested days must fall inside a single Availability Window.");
 
-        var clash = (await reservations.ListByToolAsync(toolId, ct))
-            .Any(r => r.Status == ReservationStatus.Accepted
-                      && r.Id != excludeReservationId
-                      && DateRange.Overlaps(r.StartDate, r.EndDate, start, end));
+        var clash = (await OverlappingAsync(toolId, ReservationStatus.Accepted, start, end, excludeReservationId, ct)).Count > 0;
         if (clash)
             throw new RuleViolationException("Those days are already held by an Accepted Reservation.");
     }
+
+    private async Task<IReadOnlyList<Reservation>> OverlappingAsync(
+        Guid toolId, ReservationStatus status, DateOnly start, DateOnly end, Guid? excludeReservationId, CancellationToken ct)
+        => (await reservations.ListByToolAsync(toolId, ct))
+            .Where(r => r.Status == status
+                        && r.Id != excludeReservationId
+                        && DateRange.Overlaps(r.StartDate, r.EndDate, start, end))
+            .ToList();
 
     private async Task<Reservation> RequirePendingForOwnerAsync(Guid ownerId, Guid reservationId, CancellationToken ct)
     {

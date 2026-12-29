@@ -159,7 +159,7 @@ public class ReservationManagerTests
     }
 
     [Fact]
-    public async Task A_competing_Pending_request_cannot_be_accepted_once_the_days_are_held()
+    public async Task A_competing_Pending_request_is_Declined_once_the_days_are_held_and_cannot_be_accepted()
     {
         var w = new World();
         var (owner, tool, _) = await w.OwnerWithToolAndWindowAsync();
@@ -170,6 +170,8 @@ public class ReservationManagerTests
         var second = await w.Reservations.RequestAsync(cara.Id, tool.Id, w.Day(5), w.Day(8));
         await w.Reservations.AcceptAsync(owner.Id, first.Id);
 
+        var stored = (await w.Reservations.ListForToolAsync(tool.Id)).Single(r => r.Id == second.Id);
+        Assert.Equal(ReservationStatus.Declined, stored.Status);
         await Assert.ThrowsAsync<RuleViolationException>(() => w.Reservations.AcceptAsync(owner.Id, second.Id));
     }
 

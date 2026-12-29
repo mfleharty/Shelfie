@@ -43,6 +43,11 @@ internal sealed class InMemoryReservationAccessor : IReservationAccessor
     public Task<IReadOnlyList<Reservation>> ListByBorrowerAsync(Guid borrowerId, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<Reservation>>(_items.Values.Where(r => r.BorrowerId == borrowerId).ToList());
     public Task SaveAsync(Reservation reservation, CancellationToken ct = default) { _items[reservation.Id] = reservation; return Task.CompletedTask; }
+    public Task SaveManyAsync(IReadOnlyList<Reservation> reservations, CancellationToken ct = default)
+    {
+        foreach (var r in reservations) _items[r.Id] = r;
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>Resolves a fixed set of place names, so tests control exactly where each User lives.</summary>

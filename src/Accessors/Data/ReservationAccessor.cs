@@ -19,9 +19,20 @@ internal sealed class ReservationAccessor(ShelfieDbContext db) : IReservationAcc
 
     public async Task SaveAsync(Reservation reservation, CancellationToken ct = default)
     {
+        await StageAsync(reservation, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task SaveManyAsync(IReadOnlyList<Reservation> reservations, CancellationToken ct = default)
+    {
+        foreach (var reservation in reservations) await StageAsync(reservation, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task StageAsync(Reservation reservation, CancellationToken ct)
+    {
         var existing = await db.Reservations.FindAsync([reservation.Id], ct);
         if (existing is null) db.Reservations.Add(ReservationEntity.FromModel(reservation));
         else db.Entry(existing).CurrentValues.SetValues(ReservationEntity.FromModel(reservation));
-        await db.SaveChangesAsync(ct);
     }
 }
