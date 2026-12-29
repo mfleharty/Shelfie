@@ -8,6 +8,7 @@ internal sealed class ShelfieDbContext(DbContextOptions<ShelfieDbContext> option
     public DbSet<ToolEntity> Tools => Set<ToolEntity>();
     public DbSet<AvailabilityWindowEntity> AvailabilityWindows => Set<AvailabilityWindowEntity>();
     public DbSet<ReservationEntity> Reservations => Set<ReservationEntity>();
+    public DbSet<ToolPhotoEntity> ToolPhotos => Set<ToolPhotoEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -19,5 +20,7 @@ internal sealed class ShelfieDbContext(DbContextOptions<ShelfieDbContext> option
         modelBuilder.Entity<ReservationEntity>().HasKey(x => x.Id);
         modelBuilder.Entity<ReservationEntity>().HasIndex(x => x.ToolId);
         modelBuilder.Entity<ReservationEntity>().HasIndex(x => x.BorrowerId);
+        modelBuilder.Entity<ToolPhotoEntity>().HasKey(x => x.Id);
+        modelBuilder.Entity<ToolPhotoEntity>().HasIndex(x => x.ToolId);
     }
 }

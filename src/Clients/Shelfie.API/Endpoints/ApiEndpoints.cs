@@ -10,6 +10,7 @@ public static class ApiEndpoints
     {
         MapUsers(app.MapGroup("/api/users").WithTags("Users"));
         MapTools(app.MapGroup("/api/tools").WithTags("Tools"));
+        MapPhotos(app.MapGroup("/api").WithTags("Photos"));
         MapWindows(app.MapGroup("/api").WithTags("Availability Windows"));
         MapReservations(app.MapGroup("/api").WithTags("Reservations"));
         return app;
@@ -51,6 +52,37 @@ public static class ApiEndpoints
         g.MapDelete("/{toolId:guid}", async (Guid toolId, CurrentUser me, IToolManager tools, CancellationToken ct) =>
         {
             await tools.DeleteAsync(me.RequireId(), toolId, ct);
+            return Results.NoContent();
+        });
+    }
+
+    private static void MapPhotos(RouteGroupBuilder g)
+    {
+        g.MapGet("/tools/{toolId:guid}/photos", (Guid toolId, IToolPhotoManager photos, CancellationToken ct)
+            => photos.ListAsync(toolId, ct));
+
+        // Open, like the Tool's Windows, so an <img> tag can load it without the login header.
+        g.MapGet("/photos/{photoId:guid}/content", async (Guid photoId, IToolPhotoManager photos, CancellationToken ct) =>
+        {
+            var content = await photos.GetContentAsync(photoId, ct);
+            return Results.File(content.Bytes, content.ContentType);
+        });
+
+        g.MapPost("/tools/{toolId:guid}/photos", async (Guid toolId, IFormFile file, CurrentUser me, IToolPhotoManager photos, CancellationToken ct) =>
+        {
+            await using var content = file.OpenReadStream();
+            var photo = await photos.UploadAsync(me.RequireId(), toolId, file.FileName, content, ct);
+            return Results.Created($"/api/photos/{photo.Id}/content", photo);
+        })
+        // The fake login travels in a header, not a cookie, so there is no cross-site form to guard against.
+        .DisableAntiforgery();
+
+        g.MapPut("/photos/{photoId:guid}/thumbnail", (Guid photoId, CurrentUser me, IToolPhotoManager photos, CancellationToken ct)
+            => photos.MakeThumbnailAsync(me.RequireId(), photoId, ct));
+
+        g.MapDelete("/photos/{photoId:guid}", async (Guid photoId, CurrentUser me, IToolPhotoManager photos, CancellationToken ct) =>
+        {
+            await photos.DeleteAsync(me.RequireId(), photoId, ct);
             return Results.NoContent();
         });
     }

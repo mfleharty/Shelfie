@@ -22,6 +22,7 @@ public static class AccessorServiceCollectionExtensions
         services.AddScoped<IToolAccessor, ToolAccessor>();
         services.AddScoped<IAvailabilityWindowAccessor, AvailabilityWindowAccessor>();
         services.AddScoped<IReservationAccessor, ReservationAccessor>();
+        services.AddScoped<IToolPhotoAccessor, ToolPhotoAccessor>();
         services.TryAddSingleton(TimeProvider.System);
         AddGeocoder(services, configuration?.GetSection("Geocoding").Get<GeocodingOptions>() ?? new GeocodingOptions());
         return services;

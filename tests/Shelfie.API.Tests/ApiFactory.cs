@@ -13,7 +13,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         // Program.cs reads the connection string before the host is built, which is before WebApplicationFactory's
         // own settings apply. Environment variables are visible at that point, so use them. Every test in this
-        // project uses the same settings apart from the file name, and xunit runs a class's tests one at a time.
+        // project uses the same settings apart from the file name, and TestParallelization.cs runs one test at a time.
         Environment.SetEnvironmentVariable("ConnectionStrings__Shelfie", $"Data Source={_dbPath}");
         Environment.SetEnvironmentVariable("Demo__Seed", "false");
     }

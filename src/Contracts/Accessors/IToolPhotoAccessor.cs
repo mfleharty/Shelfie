@@ -1,0 +1,25 @@
+using Shelfie.Contracts.Models;
+
+namespace Shelfie.Contracts.Accessors;
+
+public interface IToolPhotoAccessor
+{
+    Task<ToolPhoto?> GetAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Lists a Tool's Photos, oldest first.</summary>
+    Task<IReadOnlyList<ToolPhoto>> ListByToolAsync(Guid toolId, CancellationToken ct = default);
+
+    /// <summary>Lists every Thumbnail, for every Tool.</summary>
+    Task<IReadOnlyList<ToolPhoto>> ListThumbnailsAsync(CancellationToken ct = default);
+
+    /// <summary>Returns a Photo's file content, or null when the Photo does not exist.</summary>
+    Task<PhotoContent?> GetContentAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Stores a new Photo with its file content.</summary>
+    Task AddAsync(ToolPhoto photo, byte[] content, CancellationToken ct = default);
+
+    /// <summary>Updates the given Photos' details, in one save. Their file content is left as it is.</summary>
+    Task SaveManyAsync(IReadOnlyList<ToolPhoto> photos, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}

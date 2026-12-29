@@ -27,6 +27,12 @@ app.UseHttpsRedirection();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+
+// Passes Photo content through from the API, so <img> tags load it from this site.
+app.MapGet("/photos/{photoId:guid}", async (Guid photoId, ApiClient api, CancellationToken ct)
+    => await api.GetPhotoContentAsync(photoId, ct) is { } photo
+        ? Results.File(photo.Bytes, photo.ContentType)
+        : Results.NotFound());
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

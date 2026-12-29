@@ -24,6 +24,14 @@ _Avoid_: Item, equipment, listing
 A fixed grouping a Tool belongs to, used to filter Tools. Initially Power Tools, Garden and Kitchen.
 _Avoid_: Type, tag, department
 
+**Photo**:
+An image of a Tool that its Owner uploads, as a JPEG, PNG, WebP or AVIF file. A Tool has at most five, and everyone who can see the Tool can see them.
+_Avoid_: Picture, image (in code and messages)
+
+**Thumbnail**:
+The one Photo of a Tool shown when browsing Tools. A Tool's only Photo is its Thumbnail; when it has more, the Owner picks which one.
+_Avoid_: Cover, main image
+
 **Availability Window**:
 A range of whole days that an Owner publishes during which a Tool can be reserved.
 _Avoid_: Slot, opening, calendar entry

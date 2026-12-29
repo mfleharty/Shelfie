@@ -27,6 +27,27 @@ public sealed class ApiClient(HttpClient http, Session session)
     public Task<Tool> AddToolAsync(AddToolRequest r) => SendAsync<Tool>(HttpMethod.Post, "/api/tools", r);
     public Task DeleteToolAsync(Guid toolId) => SendAsync<object>(HttpMethod.Delete, $"/api/tools/{toolId}", null);
 
+    // Photos
+    public Task<List<ToolPhoto>> ListPhotosAsync(Guid toolId) => GetAsync<List<ToolPhoto>>($"/api/tools/{toolId}/photos");
+    public Task<ToolPhoto> MakeThumbnailAsync(Guid photoId) => SendAsync<ToolPhoto>(HttpMethod.Put, $"/api/photos/{photoId}/thumbnail", null);
+    public Task DeletePhotoAsync(Guid photoId) => SendAsync<object>(HttpMethod.Delete, $"/api/photos/{photoId}", null);
+
+    public Task<ToolPhoto> UploadPhotoAsync(Guid toolId, string fileName, Stream content, CancellationToken ct = default)
+    {
+        var form = new MultipartFormDataContent { { new StreamContent(content), "file", fileName } };
+        return SendAsync<ToolPhoto>(HttpMethod.Post, $"/api/tools/{toolId}/photos", form, ct);
+    }
+
+    /// <summary>A Photo's file content, or null when there is no such Photo.</summary>
+    public async Task<PhotoContent?> GetPhotoContentAsync(Guid photoId, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync($"/api/photos/{photoId}/content", ct);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        if (!response.IsSuccessStatusCode) throw await ToExceptionAsync(response, ct);
+        var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+        return new PhotoContent(contentType, await response.Content.ReadAsByteArrayAsync(ct));
+    }
+
     // Availability Windows
     public Task<List<AvailabilityWindow>> ListWindowsAsync(Guid toolId) => GetAsync<List<AvailabilityWindow>>($"/api/tools/{toolId}/windows");
     public Task<AvailabilityWindow> PublishWindowAsync(Guid toolId, DateOnly start, DateOnly end)
@@ -60,7 +81,12 @@ public sealed class ApiClient(HttpClient http, Session session)
     {
         using var request = new HttpRequestMessage(method, url);
         if (session.UserId is { } id) request.Headers.Add(LoginHeader, id.ToString());
-        if (body is not null) request.Content = JsonContent.Create(body, body.GetType());
+        request.Content = body switch
+        {
+            null => null,
+            HttpContent content => content,
+            _ => JsonContent.Create(body, body.GetType()),
+        };
 
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode) throw await ToExceptionAsync(response, ct);

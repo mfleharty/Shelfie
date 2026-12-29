@@ -27,6 +27,10 @@ else
         {
             <div class="col">
                 <div class="card h-100">
+                    @if (listing.ThumbnailPhotoId is { } thumbnail)
+                    {
+                        <img class="card-img-top tool-thumbnail" src="photos/@thumbnail" alt="Photo of @listing.Tool.Name" />
+                    }
                     <div class="card-body">
                         <h5 class="card-title">@listing.Tool.Name</h5>
                         <h6 class="card-subtitle mb-2 text-muted">@CategoryName(listing.Tool.Category)</h6>

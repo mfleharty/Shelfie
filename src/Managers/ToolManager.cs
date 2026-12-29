@@ -10,6 +10,7 @@ public sealed class ToolManager(
     IToolAccessor tools,
     IAvailabilityWindowAccessor windows,
     IReservationAccessor reservations,
+    IToolPhotoAccessor photos,
     TimeProvider clock) : IToolManager
 {
     public async Task<Tool> AddAsync(Guid ownerId, string name, string description, Category category, string? photoUrl, CancellationToken ct = default)
@@ -31,6 +32,7 @@ public sealed class ToolManager(
     {
         var borrower = await users.GetAsync(borrowerId, ct) ?? throw new NotFoundException("Borrower not found.");
         var owners = (await users.ListAsync(ct)).ToDictionary(u => u.Id);
+        var thumbnails = (await photos.ListThumbnailsAsync(ct)).DistinctBy(p => p.ToolId).ToDictionary(p => p.ToolId, p => (Guid?)p.Id);
 
         var listings = new List<ToolListing>();
         foreach (var tool in await tools.ListAsync(ct))
@@ -40,7 +42,7 @@ public sealed class ToolManager(
 
             var distance = Radius.DistanceMiles(borrower.ResidenceLocation, owner.ResidenceLocation);
             if (distance <= Radius.Miles)
-                listings.Add(new ToolListing(tool, owner.Name, Math.Round(distance, 1)));
+                listings.Add(new ToolListing(tool, owner.Name, Math.Round(distance, 1), thumbnails.TryGetValue(tool.Id, out var thumbnail) ? thumbnail : null));
         }
 
         return listings.OrderBy(l => l.DistanceMiles).ThenBy(l => l.Tool.Name).ToList();

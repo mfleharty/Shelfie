@@ -10,6 +10,7 @@ public static class ManagerServiceCollectionExtensions
     {
         services.AddScoped<IUserManager, UserManager>();
         services.AddScoped<IToolManager, ToolManager>();
+        services.AddScoped<IToolPhotoManager, ToolPhotoManager>();
         services.AddScoped<IAvailabilityManager, AvailabilityManager>();
         services.AddScoped<IReservationManager, ReservationManager>();
         return services;
