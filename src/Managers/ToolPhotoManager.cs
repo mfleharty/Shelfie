@@ -26,7 +26,7 @@ public sealed class ToolPhotoManager(
 
     public async Task<PhotoContent> GetContentAsync(Guid photoId, CancellationToken ct = default)
     {
-        var photo = await photos.GetAsync(photoId, ct) ?? throw new NotFoundException("Photo not found.");
+        var photo = await RequirePhotoAsync(photoId, ct);
         _ = await tools.GetAsync(photo.ToolId, ct) ?? throw new NotFoundException("Photo not found.");
         return await photos.GetContentAsync(photoId, ct) ?? throw new NotFoundException("Photo not found.");
     }
@@ -57,7 +57,7 @@ public sealed class ToolPhotoManager(
 
     public async Task<ToolPhoto> MakeThumbnailAsync(Guid ownerId, Guid photoId, CancellationToken ct = default)
     {
-        var photo = await photos.GetAsync(photoId, ct) ?? throw new NotFoundException("Photo not found.");
+        var photo = await RequirePhotoAsync(photoId, ct);
         await RequireOwnedToolAsync(ownerId, photo.ToolId, "Only the Owner can choose this Tool's Thumbnail.", ct);
 
         return await OneChangeAtATimeAsync(async () =>
@@ -73,7 +73,7 @@ public sealed class ToolPhotoManager(
 
     public async Task DeleteAsync(Guid ownerId, Guid photoId, CancellationToken ct = default)
     {
-        var photo = await photos.GetAsync(photoId, ct) ?? throw new NotFoundException("Photo not found.");
+        var photo = await RequirePhotoAsync(photoId, ct);
         await RequireOwnedToolAsync(ownerId, photo.ToolId, "Only the Owner can delete this Tool's Photos.", ct);
 
         await OneChangeAtATimeAsync(async () =>
@@ -96,6 +96,9 @@ public sealed class ToolPhotoManager(
 
     private static Task OneChangeAtATimeAsync(Func<Task> change, CancellationToken ct)
         => OneChangeAtATimeAsync(async () => { await change(); return true; }, ct);
+
+    private async Task<ToolPhoto> RequirePhotoAsync(Guid photoId, CancellationToken ct)
+        => await photos.GetAsync(photoId, ct) ?? throw new NotFoundException("Photo not found.");
 
     private async Task<Tool> RequireOwnedToolAsync(Guid ownerId, Guid toolId, string forbidden, CancellationToken ct)
     {
