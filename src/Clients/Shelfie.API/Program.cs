@@ -41,7 +41,9 @@ app.UseExceptionHandler();
 app.UseSwagger();
 app.UseSwaggerUI(); // /swagger
 
-app.UseHttpsRedirection();
+// Not in Development: the site calls the API over http, and an upload stream cannot be sent again after a redirect.
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
 app.UseCors();
 
 app.MapHealthChecks("/health"); // heartbeat
