@@ -241,4 +241,15 @@ public class ToolPhotoTests
         await Assert.ThrowsAsync<NotFoundException>(() => w.Photos.ListAsync(tool.Id));
         await Assert.ThrowsAsync<NotFoundException>(() => w.Photos.GetContentAsync(photo.Id));
     }
+
+    [Fact]
+    public async Task Deleting_a_Tool_deletes_its_Photos()
+    {
+        var (w, owner, tool) = await OwnerWithToolAsync();
+        var photo = await UploadAsync(w, owner, tool);
+
+        await w.Tools.DeleteAsync(owner.Id, tool.Id);
+
+        Assert.Null(await w.StoredPhotos.GetAsync(photo.Id));
+    }
 }
