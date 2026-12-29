@@ -28,9 +28,12 @@ public sealed class ApiClient(HttpClient http, Session session)
     public Task DeleteToolAsync(Guid toolId) => SendAsync<object>(HttpMethod.Delete, $"/api/tools/{toolId}", null);
 
     // Photos
-    public Task<List<ToolPhoto>> ListPhotosAsync(Guid toolId) => GetAsync<List<ToolPhoto>>($"/api/tools/{toolId}/photos");
-    public Task<ToolPhoto> MakeThumbnailAsync(Guid photoId) => SendAsync<ToolPhoto>(HttpMethod.Put, $"/api/photos/{photoId}/thumbnail", null);
-    public Task DeletePhotoAsync(Guid photoId) => SendAsync<object>(HttpMethod.Delete, $"/api/photos/{photoId}", null);
+    public Task<List<ToolPhoto>> ListPhotosAsync(Guid toolId, CancellationToken ct = default)
+        => SendAsync<List<ToolPhoto>>(HttpMethod.Get, $"/api/tools/{toolId}/photos", null, ct);
+    public Task<ToolPhoto> MakeThumbnailAsync(Guid photoId, CancellationToken ct = default)
+        => SendAsync<ToolPhoto>(HttpMethod.Put, $"/api/photos/{photoId}/thumbnail", null, ct);
+    public Task DeletePhotoAsync(Guid photoId, CancellationToken ct = default)
+        => SendAsync<object>(HttpMethod.Delete, $"/api/photos/{photoId}", null, ct);
 
     public Task<ToolPhoto> UploadPhotoAsync(Guid toolId, string fileName, Stream content, CancellationToken ct = default)
     {
