@@ -1,0 +1,118 @@
+@inject ApiClient Api
+
+@* A Tool's Photos: one shown large, the rest as a strip to pick from. The Owner can also add, delete and choose the Thumbnail. *@
+
+<ErrorBanner Message="@_error" />
+
+@if (_photos.Count == 0)
+{
+    @if (IsOwner)
+    {
+        <p class="text-muted">No Photos yet. Add up to @ToolPhoto.MaxPerTool so Borrowers can see this Tool.</p>
+    }
+}
+else
+{
+    <div class="tool-photo-main mb-2">
+        <img src="photos/@Shown!.Id" alt="Photo of @ToolName" />
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @foreach (var photo in _photos)
+        {
+            <div class="tool-photo-pick @(photo.Id == Shown!.Id ? "shown" : "")">
+                <button type="button" class="btn p-0 border-0" @onclick="() => _shownId = photo.Id" title="Show this Photo">
+                    <img src="photos/@photo.Id" alt="Photo of @ToolName" />
+                </button>
+                @if (photo.IsThumbnail)
+                {
+                    <div><span class="badge bg-secondary">Thumbnail</span></div>
+                }
+                @if (IsOwner)
+                {
+                    <div class="d-flex gap-1 mt-1">
+                        @if (!photo.IsThumbnail)
+                        {
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => MakeThumbnailAsync(photo.Id)" disabled="@_busy">Thumbnail</button>
+                        }
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(photo.Id)" disabled="@_busy">Delete</button>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@if (IsOwner && _photos.Count < ToolPhoto.MaxPerTool)
+{
+    <label class="form-label small text-muted">Add a Photo (@_photos.Count of @ToolPhoto.MaxPerTool): JPEG, PNG, WebP or AVIF, up to @ToolPhoto.MaxMegabytes MB.</label>
+    <InputFile class="form-control mb-3" accept=".jpeg,.jpg,.jfif,.png,.webp,.avif" OnChange="UploadAsync" disabled="@_busy" />
+}
+
+@code {
+    // Larger than the Manager's limit, so an oversized file reaches the API and comes back with its message.
+    private const long MaxReadBytes = 20 * 1024 * 1024;
+
+    [Parameter, EditorRequired] public Guid ToolId { get; set; }
+    [Parameter] public string ToolName { get; set; } = "";
+    [Parameter] public bool IsOwner { get; set; }
+
+    private List<ToolPhoto> _photos = [];
+    private Guid? _loadedFor;
+    private Guid? _shownId;
+    private bool _busy;
+    private string? _error;
+
+    private ToolPhoto? Shown => _photos.FirstOrDefault(p => p.Id == _shownId)
+                                ?? _photos.FirstOrDefault(p => p.IsThumbnail)
+                                ?? _photos.FirstOrDefault();
+
+    // The page re-renders often, so load only when the Tool changes.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == ToolId) return;
+        _loadedFor = ToolId;
+        _shownId = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _photos = await Api.ListPhotosAsync(ToolId); }
+        catch (Exception e) when (e is ApiException or HttpRequestException) { _error = e.Message; }
+    }
+
+    private Task UploadAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
+    {
+        await using var content = e.File.OpenReadStream(MaxReadBytes);
+        var photo = await Api.UploadPhotoAsync(ToolId, e.File.Name, content);
+        _shownId = photo.Id;
+    });
+
+    private Task MakeThumbnailAsync(Guid photoId) => RunAsync(() => Api.MakeThumbnailAsync(photoId));
+
+    private Task DeleteAsync(Guid photoId) => RunAsync(() => Api.DeletePhotoAsync(photoId));
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await action();
+            await LoadAsync();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = e.Message;
+        }
+        catch (IOException)
+        {
+            _error = $"That file is too large. A Photo can be at most {ToolPhoto.MaxMegabytes} MB.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

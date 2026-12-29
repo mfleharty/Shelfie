@@ -88,3 +88,24 @@ internal sealed class ReservationEntity
         Status = r.Status,
     };
 }
+
+internal sealed class ToolPhotoEntity
+{
+    public Guid Id { get; set; }
+    public Guid ToolId { get; set; }
+    public string ContentType { get; set; } = "";
+    public bool IsThumbnail { get; set; }
+    public DateTimeOffset UploadedAt { get; set; }
+    public byte[] Content { get; set; } = [];
+
+    // No ToModel: ToolPhotoAccessor projects the details in the query, so reading them never loads Content.
+    public static ToolPhotoEntity FromModel(ToolPhoto p, byte[] content) => new()
+    {
+        Id = p.Id,
+        ToolId = p.ToolId,
+        ContentType = p.ContentType,
+        IsThumbnail = p.IsThumbnail,
+        UploadedAt = p.UploadedAt,
+        Content = content,
+    };
+}

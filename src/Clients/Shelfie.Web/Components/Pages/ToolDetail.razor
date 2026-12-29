@@ -33,6 +33,10 @@ else
     </p>
     <p>@_tool.Description</p>
 
+    <div class="mb-4" style="max-width: 640px">
+        <ToolPhotos ToolId="ToolId" ToolName="@_tool.Name" IsOwner="_isOwner" />
+    </div>
+
     <div class="row">
         <div class="col-lg-6">
             <h4>@(_isOwner ? "Publish availability" : "Pick your days")</h4>

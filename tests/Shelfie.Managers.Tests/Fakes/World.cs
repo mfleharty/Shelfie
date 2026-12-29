@@ -11,6 +11,10 @@ internal sealed class World
     public ToolManager Tools { get; }
     public AvailabilityManager Windows { get; }
     public ReservationManager Reservations { get; }
+    public ToolPhotoManager Photos { get; }
+
+    /// <summary>The stored Photos, so a test can see what no Manager returns, such as content left behind.</summary>
+    public InMemoryToolPhotoAccessor StoredPhotos { get; } = new();
 
     public World()
     {
@@ -18,9 +22,11 @@ internal sealed class World
         var tools = new InMemoryToolAccessor();
         var windows = new InMemoryWindowAccessor();
         var reservations = new InMemoryReservationAccessor();
+        var photos = StoredPhotos;
 
         Users = new UserManager(users, Geocoder);
-        Tools = new ToolManager(users, tools, windows, reservations, Clock);
+        Tools = new ToolManager(users, tools, windows, reservations, photos, Clock);
+        Photos = new ToolPhotoManager(tools, photos, Clock);
         Windows = new AvailabilityManager(tools, windows, reservations, Clock);
         Reservations = new ReservationManager(users, tools, windows, reservations, Clock);
     }
